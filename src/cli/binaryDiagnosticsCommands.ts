@@ -110,6 +110,28 @@ export const registerBinaryDiagnosticsCommands = (
   registerContractCommand(
     cli,
     logger,
+    contract("inspect_sbcl_core"),
+    {
+      description:
+        "Identify an SBCL executable or core and read its core header",
+      ...singleCallerPath,
+      fields: {
+        path: {
+          description: "Local SBCL executable, .core file, or native image",
+        },
+      },
+    },
+    inspectWithService(
+      async () =>
+        (
+          await import("../composition/binaryDiagnostics/sbclCore.js")
+        ).createSbclCoreService(),
+      "rea-sbcl-core",
+    ),
+  );
+  registerContractCommand(
+    cli,
+    logger,
     contract("inspect_elf_debug_link"),
     {
       description:

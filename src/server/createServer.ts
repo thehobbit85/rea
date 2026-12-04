@@ -255,6 +255,7 @@ export const createServer = (
     mavenGradleMetadata,
     dwarfUnits,
     nativeToolchain,
+    sbclCore,
     elfDependencies,
     webNetworkCapture,
     javascriptRecovery,
@@ -458,6 +459,7 @@ export const createServer = (
         recordedCrash,
         dwarfUnits,
         nativeToolchain,
+        sbclCore,
         elfDependencies,
       });
     },

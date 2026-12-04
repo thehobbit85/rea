@@ -386,6 +386,7 @@ export default targetFailureReaders([
     operation,
     cases: [truncatedElfHeader, overlappingSlices, truncatedSlices],
   })),
+  { operation: "inspect_sbcl_core", cases: [truncatedElfHeader] },
   ...["inspect_dwarf_units", "identify_native_toolchain"].map((operation) => ({
     operation,
     cases: [overlappingSlices, truncatedSlices],

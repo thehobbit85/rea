@@ -95,6 +95,11 @@ export const documentationSections = [
         "guides/native/",
       ),
       guideAtRoute(
+        "SBCL executables and cores",
+        "/sbcl-core",
+        "guides/native/",
+      ),
+      guideAtRoute(
         "Offline binary diagnostics",
         "/binary-diagnostics",
         "guides/native/",
