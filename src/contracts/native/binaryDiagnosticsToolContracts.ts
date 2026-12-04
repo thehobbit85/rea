@@ -35,6 +35,10 @@ import {
   identifyNativeToolchainInputSchema,
   nativeToolchainSchema,
 } from "../../domain/native/nativeToolchain.js";
+import {
+  inspectSbclCoreInputSchema,
+  sbclCoreSchema,
+} from "../../domain/native/sbclCore.js";
 import { inspectByteEntropyInputSchema } from "../../domain/native/byteEntropy.js";
 import { byteEntropyOutputSchema } from "./byteEntropyOutputSchema.js";
 import {
@@ -284,6 +288,23 @@ export const BINARY_DIAGNOSTICS_TOOL_CONTRACTS = [
     examples: [
       {
         title: "Identify the toolchain of a stripped executable",
+        input: { path: "/artifacts/program" },
+      },
+    ],
+  },
+  {
+    name: "inspect_sbcl_core",
+    availability: "standalone",
+    cli: true,
+    ...toolContractMetadata("inspect_sbcl_core", evidenceEffects),
+    kind: "native-provider",
+    description:
+      "Identify a Common Lisp program built by SBCL and read its core header, without executing it or needing SBCL. Finds the core at the file start (a .core file), through the trailer save-lisp-and-die :executable t appends to the runtime (ELF, PE or Mach-O), or in an ELF lisp.core section, and reports its offset and size. From the 64-bit core header it returns the build ID, GC strategy, runtime options saved by :save-runtime-options, the tagged initial-function address, the page table, and each space (dynamic, static, read-only, immobile) with its words, load address, pages, compression flag and, when the page size can be inferred, its file offset and the zstd or zlib format observed at its data. Compressed spaces are not decompressed and the Lisp heap is not walked, so functions, symbols and the SBCL version string are not recovered. A file with no core is not-found. header_complete and stop_reason show whether the header was read to its end entry. Reads stay within max_file_bytes; the PE image end is reported for PE runtimes.",
+    inputSchema: inspectSbclCoreInputSchema,
+    outputSchema: evidenceResultOf(sbclCoreSchema),
+    examples: [
+      {
+        title: "Read the core header of a save-lisp-and-die executable",
         input: { path: "/artifacts/program" },
       },
     ],

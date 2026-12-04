@@ -67,6 +67,13 @@ export const DWARF_UNITS_PROVIDER = Object.freeze({
   version: "1",
 } as const);
 
+/** Provider identity for portable, execution-free SBCL executable and core reading. */
+export const SBCL_CORE_PROVIDER = Object.freeze({
+  id: "rea-sbcl-core",
+  name: "REA SBCL core header reader",
+  version: "1",
+} as const);
+
 /** Provider identity for portable, execution-free native toolchain marker search. */
 export const NATIVE_TOOLCHAIN_PROVIDER = Object.freeze({
   id: "rea-native-toolchain",

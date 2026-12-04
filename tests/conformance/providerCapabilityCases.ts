@@ -67,6 +67,12 @@ export const PROVIDER_CAPABILITY_CONFORMANCE: Readonly<
       "tests/boundary/mcp/nativeToolchainMcp.test.ts",
     ],
   },
+  sbclCore: {
+    cases: [
+      "tests/acceptance/sbclCoreCli.test.ts",
+      "tests/boundary/mcp/sbclCoreMcp.test.ts",
+    ],
+  },
   electronActiveObservation: {
     cases: ["tests/acceptance/applications/electronBlankPathCli.test.ts"],
   },

@@ -16,6 +16,9 @@ import { inspectElfDependenciesInputSchema } from "../../../src/domain/native/el
 import { inspectNativeExportsInputSchema } from "../../../src/domain/native/nativeExports.js";
 import { inspectAppleIpsInputSchema } from "../../../src/domain/native/appleIps.js";
 import { inspectWindowsShortcutInputSchema } from "../../../src/domain/native/windowsShortcut.js";
+import { inspectSbclCoreInputSchema } from "../../../src/domain/native/sbclCore.js";
+import { sbclCoreFixture } from "../../../src/domain/native/sbclCore.fixture.js";
+import { SbclCoreProvider } from "../../../src/native/lisp/SbclCoreProvider.js";
 import { inspectApkSignatureInputSchema } from "../../../src/domain/apkSignature/apkSignatureQuery.js";
 import { PeResourcesProvider } from "../../../src/native/pe/PeResourcesProvider.js";
 import { PeCertificatesProvider } from "../../../src/native/pe/PeCertificatesProvider.js";
@@ -65,6 +68,15 @@ const cases = [
   {
     name: "PE imports",
     make: inspectionFactory(PeImportsProvider, inspectPeImportsInputSchema),
+  },
+  {
+    name: "SBCL core",
+    fixture: () => sbclCoreFixture({ trailerCoreOffset: 0 }).bytes,
+    report: {
+      verdict: { status: "identified", kind: "core" },
+      core: expect.objectContaining({ build_id: "fixture-host-2026-12-04" }),
+    },
+    make: inspectionFactory(SbclCoreProvider, inspectSbclCoreInputSchema),
   },
   {
     name: "ELF notes",

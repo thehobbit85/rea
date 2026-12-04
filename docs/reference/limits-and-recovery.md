@@ -183,11 +183,12 @@ whose declared count exceeds `max_entries` reports that count as
 
 `inspect_pe_imports`, `inspect_pe_resources`, `inspect_pe_load_config`,
 `inspect_pe_certificates`, `inspect_pe_unwind_ranges`, `inspect_macho_function_starts`,
-`inspect_binary_hardening` and
+`inspect_binary_hardening`, `inspect_sbcl_core` and
 `inspect_native_exports` bound the bytes they read, not the file size.
 `max_file_bytes` (CLI `--max-file-bytes`) counts each positional read of
 headers, directory tables and the ranges they reference. Defaults are 64 MiB
-(256 MiB for exports), with a floor of 64 bytes and a maximum of 512 MiB. The
+(256 MiB for exports), with a floor of 64 bytes and a maximum of 512 MiB
+(4 GiB for `inspect_sbcl_core`). The
 one streaming pass that hashes the file for its identity is not counted.
 
 An exhausted allowance is a `capacity` refusal. `details.limit` has
@@ -199,7 +200,7 @@ the limit reports no `required_value`. Raise `max_file_bytes` and retry;
 `update_analysis_settings` does not change it.
 The identity pass has a fixed whole-file ceiling: 4 GiB minus one byte for the
 PE readers and `inspect_macho_function_starts` (their file offsets are 32-bit),
-and 512 MiB for hardening and exports. A file above it is a `file-size`
+512 MiB for hardening and exports, and 4 GiB for `inspect_sbcl_core`. A file above it is a `file-size`
 refusal naming that fixed allowance, which `max_file_bytes` does not raise.
 
 Those readers also report `details.limit` for their per-call inventory budgets:

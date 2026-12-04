@@ -85,6 +85,11 @@ export const documentationSections = [
         route: "/native-toolchain",
       },
       {
+        text: "SBCL executables and cores",
+        source: "guides/native/sbcl-core.md",
+        route: "/sbcl-core",
+      },
+      {
         text: "Offline binary diagnostics",
         source: "guides/native/binary-diagnostics.md",
         route: "/binary-diagnostics",

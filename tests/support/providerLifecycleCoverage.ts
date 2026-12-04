@@ -1320,6 +1320,19 @@ export const PROVIDER_LIFECYCLE_COVERAGE: Readonly<
     ),
     typedFailures("tests/boundary/filesystem/nativeToolchain.test.ts"),
   ),
+  "rea-sbcl-core": inProcess(
+    covered(
+      test(
+        "tests/acceptance/sbclCoreCli.test.ts",
+        "reads the core of an SBCL executable through the public CLI",
+      ),
+      test(
+        "tests/boundary/mcp/sbclCoreMcp.test.ts",
+        "advertises inspect_sbcl_core and reads a standalone core",
+      ),
+    ),
+    typedFailures("tests/boundary/filesystem/sbclCore.test.ts"),
+  ),
   "rea-elf-debug-link": inProcess(
     covered(
       test(

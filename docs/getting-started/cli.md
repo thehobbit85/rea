@@ -737,6 +737,18 @@ the bytes searched, `--max-version-bytes` bounds the stated versions kept, and
 `coverage` reports what was examined and which limit stopped it. See
 [native toolchain identification](../guides/native/native-toolchain.md).
 
+Identify a Common Lisp program built by SBCL and read its core header:
+
+```bash
+rea inspect-sbcl-core /absolute/path/to/program --json
+```
+
+The workflow finds the core in a `.core` file or through the trailer
+`save-lisp-and-die` appends to an executable, and reports its offset, build ID,
+saved runtime options, initial function and each space with its file offset and
+compression. Compressed spaces are not decompressed and the Lisp heap is not
+walked. See [SBCL executables and cores](../guides/native/sbcl-core.md).
+
 Inspect ELF separate debug-file linkage without executing the image:
 
 ```bash

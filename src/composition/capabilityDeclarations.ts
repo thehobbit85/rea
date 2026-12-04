@@ -35,6 +35,7 @@ import {
   DEVICETREE_PROVIDER,
   DWARF_UNITS_PROVIDER,
   NATIVE_TOOLCHAIN_PROVIDER,
+  SBCL_CORE_PROVIDER,
   ELF_DEBUG_LINK_PROVIDER,
   ELF_DEPENDENCIES_PROVIDER,
   ELF_NOTES_PROVIDER,
@@ -265,6 +266,9 @@ export const CAPABILITY_DECLARATIONS = {
     providers: [
       providerBinding(NATIVE_TOOLCHAIN_PROVIDER, ["identify_native_toolchain"]),
     ],
+  },
+  sbclCore: {
+    providers: [providerBinding(SBCL_CORE_PROVIDER, ["inspect_sbcl_core"])],
   },
   electronActiveObservation: {
     providers: [

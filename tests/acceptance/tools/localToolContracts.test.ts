@@ -261,6 +261,7 @@ const pathRequests: readonly [string, Record<string, unknown>][] = [
   ["inspect_elf_notes", { path: nul }],
   ["inspect_dwarf_units", { path: nul }],
   ["identify_native_toolchain", { path: nul }],
+  ["inspect_sbcl_core", { path: nul }],
   ["inspect_elf_debug_link", { path: nul }],
   ["inspect_elf_debug_link", { path: "/tmp/prog", candidate_path: nul }],
   ["inspect_native_initializers", { path: nul }],

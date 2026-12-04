@@ -32,6 +32,7 @@ The [REA website](https://rea.tools/) has worked examples and product pages.
 - [Go binary build metadata](guides/native/go-binaries.md)
 - [DWARF compile units](guides/native/dwarf-units.md)
 - [Native toolchain identification](guides/native/native-toolchain.md)
+- [SBCL executables and cores](guides/native/sbcl-core.md)
 - [Offline binary diagnostics](guides/native/binary-diagnostics.md)
 - [YARA rule matches](guides/native/yara-matches.md)
 - [ELF separate debug files](guides/native/elf-debug-link.md)
