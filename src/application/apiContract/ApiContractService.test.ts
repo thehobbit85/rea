@@ -367,6 +367,63 @@ it("honors pre-cancellation with an opaque caller reason", async () => {
   }
 });
 
+it.each([
+  [
+    "YAML",
+    "openapi: 3.1.0\ninfo:\n  title: Example\n  version: '1'\npaths: {}\n",
+  ],
+  ["GraphQL SDL", "type Query { status: String }\n"],
+])(
+  "names the other formats when a %s document is read as JSON",
+  async (_, text) => {
+    const { path } = await inputFile(text);
+    const resources = new ArtifactResourceScope();
+    try {
+      const refused = await inspectApiContractEvidence({ path }, resources);
+      if (refused.ok) throw new Error("Expected a JSON refusal");
+      expect(projectAnalysisError(refused.error)).toMatchObject({
+        code: "invalid_request",
+        details: {
+          issues: [
+            { path: ["path"] },
+            {
+              path: ["format"],
+              message: expect.stringContaining(
+                "Use openapi-yaml for YAML or graphql-sdl",
+              ),
+            },
+          ],
+        },
+      });
+      const yaml = await inspectApiContractEvidence(
+        { path, format: "openapi-yaml" },
+        resources,
+      );
+      expect(yaml.ok).toBe(text.startsWith("openapi"));
+      if (!yaml.ok)
+        expect(JSON.stringify(projectAnalysisError(yaml.error))).not.toContain(
+          "was read as openapi-json",
+        );
+    } finally {
+      await resources.close();
+    }
+  },
+);
+
+it("does not suggest another format for JSON that starts with a byte order mark", async () => {
+  const { path } = await inputFile("\uFEFF{}");
+  const resources = new ArtifactResourceScope();
+  try {
+    const refused = await inspectApiContractEvidence({ path }, resources);
+    if (refused.ok) throw new Error("Expected a byte order mark refusal");
+    expect(JSON.stringify(projectAnalysisError(refused.error))).not.toContain(
+      "was read as openapi-json",
+    );
+  } finally {
+    await resources.close();
+  }
+});
+
 it("keeps native JSON source excerpts internal while preserving the failure cause", async () => {
   const bytes = '{"$ref":"https://u:p@h","":NaN}';
   const { path } = await inputFile(bytes);

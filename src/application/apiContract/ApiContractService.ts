@@ -1,6 +1,7 @@
 import type { FileSnapshotPartialObservation } from "../../domain/fileSnapshotObservation.js";
 import type { ArtifactResourceScope } from "../../resources/index.js";
 import { AnalysisError } from "../../domain/analysisErrorBase.js";
+import { AnalysisInputError } from "../../domain/analysisErrorCore.js";
 import type { Evidence } from "../../domain/evidence.js";
 import { jsonValueValidationSteps } from "../../domain/jsonValue.js";
 import { err, ok, type Result } from "../../domain/result.js";
@@ -27,6 +28,17 @@ import { decodeOpenApiYaml } from "./OpenApiYamlDocument.js";
 import { completeApiContractSteps } from "./ApiContractTraversal.js";
 import { completeProviderEvidence } from "../ProviderOperationExecution.js";
 
+const jsonSyntaxFailure = (message: string, cause: SyntaxError) =>
+  new AnalysisInputError(operation, { cause }, [
+    { path: ["path"], reason: "invalid_format", message },
+    {
+      path: ["format"],
+      reason: "invalid_format",
+      message:
+        "The document was read as openapi-json, the default. Use openapi-yaml for YAML or graphql-sdl for GraphQL SDL.",
+    },
+  ]);
+
 const decodeJsonDocument = (
   bytes: Buffer,
   path: string,
@@ -41,7 +53,11 @@ const decodeJsonDocument = (
     const parsed = parseUtf8Json(bytes, operation, path);
     return parsed.ok
       ? ok(parsed.value)
-      : err(apiContractFormatFailure(parsed.error, { cause: parsed.cause }));
+      : err(
+          parsed.cause instanceof SyntaxError
+            ? jsonSyntaxFailure(parsed.error, parsed.cause)
+            : apiContractFormatFailure(parsed.error, { cause: parsed.cause }),
+        );
   } catch (cause: unknown) {
     if (cause instanceof AnalysisError) return err(cause);
     throw cause;
