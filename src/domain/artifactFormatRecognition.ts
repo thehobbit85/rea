@@ -227,12 +227,12 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
       : { state: "refused", format: "ines", reason: layout.error.detail };
   },
   whenClaimed("n64-rom", n64RomRecognition),
-  whenClaimed("psx-exe", psxExeRecognition),
-  when("zip", hasZipSignature),
   ({ prefix, fileSize }) =>
     recognizeTarPrefix(prefix, fileSize) === undefined
       ? undefined
       : { state: "recognized", format: "tar" },
+  whenClaimed("psx-exe", psxExeRecognition),
+  when("zip", hasZipSignature),
   ({ prefix, fileSize }) =>
     hasGodotPckHeader(prefix) || endsInsideGodotPckMagic(prefix, fileSize)
       ? { state: "recognized", format: "godot-pck" }
