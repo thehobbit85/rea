@@ -194,6 +194,23 @@ describe("evidence ledger recording", () => {
     expect(ledger.get(evidence.evidence_id)).toEqual(relocatedBundleRecord);
   });
 
+  it("checks an import without changing the ledger", () => {
+    const ledger = new EvidenceLedger();
+    const evidence = createEvidence(TARGET, PROVIDER, {
+      operation: "health",
+      parameters: {},
+      result: { ready: true },
+    });
+    const bundle = createEvidenceBundle([evidence]);
+    expect(ledger.checkImport(bundle)).toEqual({ ok: true, value: null });
+    expect(ledger.get(evidence.evidence_id)).toBeUndefined();
+    expect(ledger.checkImport({ records: "invalid" }).ok).toBe(false);
+    expect(ledger.import(bundle)).toMatchObject({
+      ok: true,
+      value: { recordsAdded: 1, changed: true },
+    });
+  });
+
   it("ignores JSON object key order during imported identity checks", () => {
     const ledger = new EvidenceLedger();
     const ordered = createEvidence(TARGET, PROVIDER, {

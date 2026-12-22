@@ -78,6 +78,10 @@ export interface EvidenceRecordDelta {
 }
 
 type ImportResult = Result<EvidenceImportDelta, AnalysisError>;
+interface PlannedImport {
+  readonly delta: EvidenceImportDelta;
+  readonly commit: () => void;
+}
 interface RetentionChanges {
   readonly deltaBytes: number;
   readonly recordBytes: ReadonlyMap<string, number>;
@@ -184,6 +188,18 @@ export class EvidenceLedger {
   }
 
   import(input: unknown): ImportResult {
+    const planned = this.#planImport(input);
+    if (!planned.ok) return planned;
+    planned.value.commit();
+    return ok(planned.value.delta);
+  }
+
+  checkImport(input: unknown): Result<null, AnalysisError> {
+    const planned = this.#planImport(input);
+    return planned.ok ? ok(null) : planned;
+  }
+
+  #planImport(input: unknown): Result<PlannedImport, AnalysisError> {
     if (!isImmutableEvidenceBundle(input)) {
       const headroom = admitInvestigationAuthentication(
         input,
@@ -232,21 +248,26 @@ export class EvidenceLedger {
       }
     }
     if (bundle.unknowns.length === 0) {
-      if (recordChanges.size > 0) {
-        const admitted = this.#admitChanges(
-          "import_evidence_bundle",
-          recordChanges,
-        );
-        if (!admitted.ok) return admitted;
-        for (const evidence of recordChanges.values())
-          this.#records.set(evidence.evidence_id, evidence);
-        this.#commitAccounting(admitted.value);
-      }
-      return ok({
+      const delta = {
         recordsAdded,
         unknownsAdded: 0,
         changed: recordChanges.size > 0,
         replacements,
+      };
+      if (recordChanges.size === 0)
+        return ok({ delta, commit: () => undefined });
+      const admitted = this.#admitChanges(
+        "import_evidence_bundle",
+        recordChanges,
+      );
+      if (!admitted.ok) return admitted;
+      return ok({
+        delta,
+        commit: () => {
+          for (const evidence of recordChanges.values())
+            this.#records.set(evidence.evidence_id, evidence);
+          this.#commitAccounting(admitted.value);
+        },
       });
     }
     const unknownChanges = new Map<string, ResidualUnknown>();
@@ -275,10 +296,13 @@ export class EvidenceLedger {
     }
     if (recordChanges.size === 0 && unknownChanges.size === 0)
       return ok({
-        recordsAdded: 0,
-        unknownsAdded: 0,
-        changed: false,
-        replacements: [],
+        delta: {
+          recordsAdded: 0,
+          unknownsAdded: 0,
+          changed: false,
+          replacements: [],
+        },
+        commit: () => undefined,
       });
     const admitted = this.#admitChanges(
       "import_evidence_bundle",
@@ -298,13 +322,17 @@ export class EvidenceLedger {
         }),
       );
     }
-    this.#commit(checked.value);
-    this.#commitAccounting(admitted.value, checked.value);
     return ok({
-      recordsAdded,
-      unknownsAdded,
-      changed: recordChanges.size > 0 || unknownsAdded > 0,
-      replacements,
+      delta: {
+        recordsAdded,
+        unknownsAdded,
+        changed: recordChanges.size > 0 || unknownsAdded > 0,
+        replacements,
+      },
+      commit: () => {
+        this.#commit(checked.value);
+        this.#commitAccounting(admitted.value, checked.value);
+      },
     });
   }
 

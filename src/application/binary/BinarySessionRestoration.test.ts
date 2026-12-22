@@ -19,6 +19,7 @@ import {
 import { createEvidenceBundle } from "../../domain/evidenceBundle.js";
 import { AnalysisSnapshotMismatchError } from "../../domain/evidenceErrors.js";
 import { ProviderCleanupError } from "../../domain/providerCleanupError.js";
+import { recordUnknownInputSchema } from "../../domain/residualUnknown.js";
 import { err, ok } from "../../domain/result.js";
 import { createAnalysisExecution } from "../../ports/AnalysisProvider.js";
 import { AnalysisProviderRegistry } from "./AnalysisProviderRegistry.js";
@@ -448,6 +449,66 @@ it("keeps an imported snapshot when the first open fails and its cleanup fails",
     expect(other.error).toBeInstanceOf(AnalysisSnapshotMismatchError);
   } finally {
     await session.close();
+  }
+});
+
+it("keeps the active client when a snapshot conflicts with the session's unknowns", async () => {
+  const directory = await createTestTempDirectory("rea-snapshot-conflict-");
+  const first = join(directory, "first.elf"),
+    second = join(directory, "second.elf");
+  await writeFile(first, elf(2, 1, 62));
+  await writeFile(second, elf(1, 1, 3));
+  const identity = createFixtureProviderIdentity();
+  const events: string[] = [];
+  let clients = 0;
+  const open = () =>
+    createTestBinarySession(
+      () => {
+        const client = ++clients;
+        return {
+          execute: async () => ok(createAnalysisExecution(null, identity)),
+          close: async () => {
+            events.push(`closed ${String(client)}`);
+            return ok(null);
+          },
+        };
+      },
+      {
+        resolveAnalysisProfile: async () =>
+          ok({ profile: createAnalysisProfile(identity, { fixture: true }) }),
+      },
+    );
+  const question = (severity: "high" | "medium") =>
+    recordUnknownInputSchema.parse({
+      question: "Which table does the loader read?",
+      severity,
+      domain: "native",
+    });
+  const source = open();
+  expect((await source.open(second)).ok).toBe(true);
+  expect(source.recordUnknown(question("high")).ok).toBe(true);
+  const snapshot = source.exportAnalysisSnapshot();
+  if (!snapshot.ok) throw snapshot.error;
+  expect((await source.close()).ok).toBe(true);
+
+  const session = open();
+  try {
+    expect((await session.open(second)).ok).toBe(true);
+    expect(session.recordUnknown(question("medium")).ok).toBe(true);
+    expect((await session.open(first)).ok).toBe(true);
+    expect((await session.execute("list_strings", {})).ok).toBe(true);
+    events.length = 0;
+    const refused = await session.open(second, { snapshot: snapshot.value });
+    if (refused.ok) throw new Error("Expected the snapshot to be refused");
+    expect(projectAnalysisError(refused.error)).toMatchObject({
+      code: "evidence_integrity_mismatch",
+      message: expect.stringContaining("residual-unknown history conflicts"),
+    });
+    expect(session.activeTarget()?.path).toBe(first);
+    expect(events).toEqual([]);
+    expect(clients).toBe(1);
+  } finally {
+    expect((await session.close()).ok).toBe(true);
   }
 });
 

@@ -110,6 +110,10 @@ export class InvestigationRecords
     return this.#evidence.import(bundle);
   }
 
+  checkEvidenceBundle(bundle: unknown): Result<null, AnalysisError> {
+    return this.#evidence.checkImport(bundle);
+  }
+
   clear(): void {
     this.#evidence.clear();
   }

@@ -640,6 +640,10 @@ export class BinarySession
       active: true,
     });
     if (replacing !== undefined) return err(replacing);
+    if (options.snapshot !== undefined) {
+      const importable = this.checkSnapshotEvidence(options.snapshot);
+      if (!importable.ok) return importable;
+    }
     const previous = this.#active;
     this.#active = undefined;
     if (previous !== undefined) {
