@@ -149,14 +149,21 @@ otherwise, and `templates` is always `not-resolved`. `xml_projection_limit` is
 `not-reached` unless the node ceiling refused a listed record, in which case it
 is `refused-every-undecoded-record` when the ceiling is the only reason a listed
 document was not read and `refused-some-records` when some were refused for
-another reason too. `record_checksums` is
-always `not-verified` and `network` is always `not-contacted`. `status`
+another reason too. `record_checksums` is `verified` when every chunk's stored
+CRC32 matches its records, `mismatched` when any does not, and `not-verified`
+when some were not checked. `network` is always `not-contacted`. `status`
 describes parse loss, not the selected page: it is `complete-within-scope` only
 when every chunk was read without a structural diagnostic. A diagnostic limit,
 a truncated record, an undecodable chunk or a chunk whose first record
 identifier disagrees with the identifier in that record makes it `partial`, and
 each cause appears in `diagnostics`. Records left out by `offset` or
 `max_records` were examined and do not make it `partial`.
+
+Each chunk stores two checksums: `chunks[].checksum` covers its header, and
+`chunks[].records_checksum` covers its records up to the free-space offset. A
+record mismatch is reported as `chunk-records-checksum-mismatch`, and the
+records are still listed. In a log marked dirty, the stored value may be stale
+rather than the records altered.
 
 File and chunk header checksums are checked when enabled. A stored file-header
 checksum that does not match its first 120 bytes, a dirty flag (the log was not

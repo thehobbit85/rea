@@ -70,6 +70,32 @@ const chunkHeaderChecksum = (
   return checksum === reading.u32(0x7c) ? "matched" : "mismatched";
 };
 
+const chunkRecordsChecksum = (
+  chunk: Buffer,
+  reading: BinaryReader,
+): NonNullable<EvtxArchive["chunks"][number]["records_checksum"]> => {
+  const end = reading.u32(0x30);
+  if (
+    (reading.u32(0x78) & NO_HEADER_CHECKSUM) !== 0 ||
+    end < CHUNK_HEADER_BYTES ||
+    end > chunk.length
+  )
+    return "not-checked";
+  return crc32(chunk.subarray(CHUNK_HEADER_BYTES, end)) === reading.u32(0x34)
+    ? "matched"
+    : "mismatched";
+};
+
+const recordChecksumCoverage = (
+  chunks: EvtxArchive["chunks"],
+): EvtxArchive["source_coverage"]["record_checksums"] =>
+  chunks.some((chunk) => chunk.records_checksum === "mismatched")
+    ? "mismatched"
+    : chunks.length > 0 &&
+        chunks.every((chunk) => chunk.records_checksum === "matched")
+      ? "verified"
+      : "not-verified";
+
 const diagnose = (
   state: DecodeState,
   chunkNumber: number | null,
@@ -280,6 +306,7 @@ const readChunk = (
         : timestampMilliseconds(reading.word(lastCursor + 16, 64)),
     events,
     checksum: chunkHeaderChecksum(chunk, reading),
+    records_checksum: chunkRecordsChecksum(chunk, reading),
   };
 };
 
@@ -310,13 +337,14 @@ const coverage = (
   withoutXml: number,
   nodeLimitRefused: number,
   hasPayloadValues: boolean,
+  chunks: EvtxArchive["chunks"],
 ): EvtxArchive["source_coverage"] => ({
   scope: "record-headers",
   status: complete ? "complete-within-scope" : "partial",
   event_xml: withoutXml === 0 ? "decoded" : "partial",
   typed_payload_values: hasPayloadValues ? "decoded" : "not-decoded",
   templates: "not-resolved",
-  record_checksums: "not-verified",
+  record_checksums: recordChecksumCoverage(chunks),
   network: "not-contacted",
   xml_projection_limit:
     nodeLimitRefused === 0
@@ -329,7 +357,7 @@ const coverage = (
 const LIMITATIONS = [
   "Record headers and embedded event XML are read; event templates are not resolved.",
   "UserData contents and binary event payloads are not decoded.",
-  "File and chunk header checksums are evaluated when enabled; per-record integrity and template resolution are not verified.",
+  "File header, chunk header and chunk record checksums are evaluated when enabled; template resolution is not verified.",
 ];
 
 const recordPage = (state: DecodeState): EvtxArchive["page"] => {
@@ -401,6 +429,7 @@ export const parseEvtxArchive = (
         state.events.some((event) =>
           event.data?.some((entry) => entry.value !== null),
         ),
+        chunks,
       ),
       limitations: [...limitations],
     });
@@ -541,6 +570,14 @@ export const parseEvtxArchive = (
         null,
         "chunk-checksum-mismatch",
         `Chunk at position ${index} stores a header checksum that does not match its bytes.`,
+      );
+    if (inventory.records_checksum === "mismatched")
+      diagnose(
+        state,
+        index,
+        null,
+        "chunk-records-checksum-mismatch",
+        `Chunk at position ${index} stores an event records checksum that does not match its records${(flags & 1) === 0 ? "" : "; the log was not cleanly closed, so the stored value may be stale"}.`,
       );
     chunks.push(inventory);
   }

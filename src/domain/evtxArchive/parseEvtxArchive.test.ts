@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   evtxChunkChecksum as chunkCrc,
   evtxFileHeaderChecksum as fileCrc,
+  evtxRecordsChecksum,
 } from "../../../tests/fixtures/evtxLog.js";
 import { describe, expect, it } from "vitest";
 import { evtxArchiveSchema } from "./evtxArchive.js";
@@ -75,6 +76,7 @@ const chunk = (
     cursor += entry.length;
   }
   bytes.writeUInt32LE(cursor, 0x30);
+  bytes.writeUInt32LE(evtxRecordsChecksum(bytes), 0x34);
   bytes.writeUInt32LE(chunkCrc(bytes), 0x7c);
   return bytes;
 };
@@ -547,6 +549,7 @@ describe("parseEvtxArchive chunk headers", () => {
     const hidden = record(8);
     hidden.copy(padded, end);
     padded.writeUInt32LE(end + hidden.length, 0x30);
+    padded.writeUInt32LE(evtxRecordsChecksum(padded), 0x34);
     padded.writeUInt32LE(chunkCrc(padded), 0x7c);
     const archive = parsed(evtx([padded]));
     expect(archive.events.map((event) => event.event_record_id)).toEqual(["7"]);
@@ -561,6 +564,7 @@ describe("parseEvtxArchive chunk headers", () => {
   it("accepts zero padding between the last record and free space", () => {
     const padded = chunk(1, [record(7)]);
     padded.writeUInt32LE(CHUNK_BYTES, 0x30);
+    padded.writeUInt32LE(evtxRecordsChecksum(padded), 0x34);
     padded.writeUInt32LE(chunkCrc(padded), 0x7c);
     const archive = parsed(evtx([padded]));
     expect(archive.diagnostics).toEqual([]);
@@ -612,6 +616,58 @@ describe("parseEvtxArchive chunk headers", () => {
 
     signed.writeUInt32LE((chunkCrc(signed) ^ 1) >>> 0, 0x7c);
     expect(parsed(evtx([signed])).chunks[0]?.checksum).toBe("mismatched");
+  });
+
+  it("evaluates the event records checksum", () => {
+    const intact = parseChunk(0, [record(1), record(2)]);
+    expect(intact.chunks[0]?.records_checksum).toBe("matched");
+    expect(intact.source_coverage.record_checksums).toBe("verified");
+
+    const altered = chunk(0, [record(1), record(2)]);
+    altered[CHUNK_HEADER_BYTES + 20] = 0x5a;
+    const archive = parsed(evtx([chunk(0, [record(1)]), altered]));
+    expect(archive.chunks.map((entry) => entry.records_checksum)).toEqual([
+      "matched",
+      "mismatched",
+    ]);
+    expect(archive.chunks[1]?.checksum).toBe("matched");
+    expect(archive.events).toHaveLength(3);
+    expect(archive.diagnostics).toContainEqual(
+      expect.objectContaining({
+        chunk_number: 1,
+        code: "chunk-records-checksum-mismatch",
+        message: expect.not.stringContaining("may be stale"),
+      }),
+    );
+    expect(archive.source_coverage).toMatchObject({
+      status: "partial",
+      record_checksums: "mismatched",
+    });
+  });
+
+  it("says a dirty log can store a stale event records checksum", () => {
+    const altered = chunk(0, [record(1)]);
+    altered[CHUNK_HEADER_BYTES + 20] = 0x5a;
+    const bytes = evtx([altered]);
+    bytes.writeUInt32LE(1, 0x78);
+    expect(parsed(bytes).diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "chunk-records-checksum-mismatch",
+        message: expect.stringContaining("may be stale"),
+      }),
+    );
+  });
+
+  it("leaves the event records checksum unchecked when it cannot be read", () => {
+    const disabled = chunk(0, [record(1)]);
+    disabled.writeUInt32LE(4, 0x78);
+    const unbounded = chunk(0, [record(1)]);
+    unbounded.writeUInt32LE(CHUNK_BYTES + 1, 0x30);
+    for (const entry of [disabled, unbounded]) {
+      const archive = parsed(evtx([entry]));
+      expect(archive.chunks[0]?.records_checksum).toBe("not-checked");
+      expect(archive.source_coverage.record_checksums).toBe("not-verified");
+    }
   });
 
   it("does not inventory stale bytes after the chunk's free-space offset", () => {

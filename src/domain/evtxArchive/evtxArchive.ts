@@ -98,6 +98,7 @@ export const evtxDiagnosticSchema = z.strictObject({
     "next-record-id-mismatch",
     "invalid-chunk",
     "chunk-checksum-mismatch",
+    "chunk-records-checksum-mismatch",
     "first-record-id-mismatch",
     "last-record-id-mismatch",
     "chunk-count-mismatch",
@@ -130,6 +131,12 @@ export const evtxArchiveSchema = z.strictObject({
       last_timestamp_ms: z.int().nullable(),
       events: z.int().nonnegative(),
       checksum: z.enum(["matched", "mismatched", "not-checked"]),
+      records_checksum: z
+        .enum(["matched", "mismatched", "not-checked"])
+        .exactOptional()
+        .describe(
+          "Whether the chunk's stored CRC32 matches its records, from offset 0x200 to the free-space offset; omitted in older Evidence.",
+        ),
     }),
   ),
   events: z.array(evtxEventSchema),
@@ -153,7 +160,7 @@ export const evtxArchiveSchema = z.strictObject({
     event_xml: z.enum(["decoded", "partial", "not-decoded"]),
     typed_payload_values: z.enum(["decoded", "not-decoded"]),
     templates: z.literal("not-resolved"),
-    record_checksums: z.literal("not-verified"),
+    record_checksums: z.enum(["verified", "mismatched", "not-verified"]),
     network: z.literal("not-contacted"),
     xml_projection_limit: z
       .enum([
