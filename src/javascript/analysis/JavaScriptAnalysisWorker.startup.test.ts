@@ -55,8 +55,9 @@ it("refuses a worker that emits facts before its ready frame and stops it", asyn
 });
 
 const expectWorkerTimeout = async (
-  phase: "startup" | "parse",
+  phase: "startup" | "parse" | "semantic" | "projection",
   script: string,
+  advice: string,
 ): Promise<void> => {
   const fixture = standInWorker(script);
   const timeoutMs = 500;
@@ -87,6 +88,7 @@ const expectWorkerTimeout = async (
   expect(projectAnalysisError(primary)).toMatchObject({
     code: "provider_timeout",
     message: expect.stringContaining(`The last observed phase was ${phase}.`),
+    remediation: { action: expect.stringContaining(advice) },
     details: { diagnostics: { phase } },
   });
   expect(refused.error.error.cleanupIncomplete).toBe(false);
@@ -97,21 +99,33 @@ const expectWorkerTimeout = async (
 };
 
 it("times out a worker whose ready frame never arrives and stops it", () =>
-  expectWorkerTimeout("startup", "setInterval(() => {}, 1000);"));
-
-it("reports the parse phase and stops the worker on timeout", () =>
   expectWorkerTimeout(
-    "parse",
-    String.raw`
+    "startup",
+    "setInterval(() => {}, 1000);",
+    "Semantic analysis had not started",
+  ));
+
+it.each([
+  ["parse", "Semantic analysis had not started"],
+  ["semantic", "set semantic_analysis to structure-only to skip this phase"],
+  ["projection", "reduce semantic node and unknown limits"],
+] as const)(
+  "advises on the %s phase and stops the worker on timeout",
+  (phase, advice) =>
+    expectWorkerTimeout(
+      phase,
+      String.raw`
       const { createInterface } = require("node:readline");
       const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
       send({ kind: "ready", heap_limit_bytes: process.versions.bun ? null : 128 * 1024 * 1024 });
       createInterface({ input: process.stdin }).once("line", (line) => {
         const { id } = JSON.parse(line);
-        send({ kind: "phase", id, phase: "parse" });
+        send({ kind: "phase", id, phase: PHASE });
       });
-  `,
-  ));
+  `.replace("PHASE", () => JSON.stringify(phase)),
+      advice,
+    ),
+);
 
 it("wakes a silent worker on an owned memory refusal before the deadline", async () => {
   const fixture = standInWorker("setInterval(() => {}, 1000);");

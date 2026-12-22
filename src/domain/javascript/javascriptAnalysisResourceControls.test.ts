@@ -5,6 +5,7 @@ import {
   JAVASCRIPT_ANALYSIS_RESOURCE_DEFAULTS,
   JAVASCRIPT_PARENT_CHECKPOINT_HEAP_REMEDIATION,
   JAVASCRIPT_PARENT_RESULT_BUDGET_REMEDIATION,
+  javaScriptSourceTimeoutRemediation,
   JAVASCRIPT_SEMANTIC_ITEM_MAXIMUM,
   JAVASCRIPT_WORKER_HEAP_MIB_MAXIMUM,
   JAVASCRIPT_WORKER_HEAP_MIB_MINIMUM,
@@ -249,4 +250,27 @@ it("names the four semantic arguments on ceiling coverage", () => {
       perFile: false,
     }),
   ).toThrow("ceiling that stopped retention");
+});
+
+it.each(["startup", "source-transfer", "parse", "static", "checkpoint-read"])(
+  "does not advise semantic controls for a timeout during %s",
+  (phase) => {
+    const action = javaScriptSourceTimeoutRemediation(phase);
+    expect(action).not.toContain("structure-only");
+    expect(action).not.toContain("reduce semantic");
+    expect(action).toContain("Increase analysis_timeout_ms");
+  },
+);
+
+it.each([
+  ["semantic", false],
+  ["projection", true],
+  ["transfer", true],
+  ["result-admission", true],
+])("offers structure-only for a timeout during %s", (phase, limitsHelp) => {
+  const action = javaScriptSourceTimeoutRemediation(phase);
+  expect(action).toContain("semantic_analysis to structure-only");
+  expect(action.includes("reduce semantic node and unknown limits")).toBe(
+    limitsHelp,
+  );
 });

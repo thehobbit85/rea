@@ -188,6 +188,22 @@ export const javaScriptAnalysisCoverageLimits = (
   return result;
 };
 
+const sourceTimeoutAlternative = (phase: string): string => {
+  switch (phase) {
+    case "semantic":
+      return "Alternatively, set semantic_analysis to structure-only to skip this phase, or select exact inventoried source_paths. Lowering semantic node or unknown limits does not shorten it.";
+    case "projection":
+    case "transfer":
+    case "result-admission":
+      return "Alternatively, reduce semantic node and unknown limits, set semantic_analysis to structure-only, or select exact inventoried source_paths.";
+    default:
+      return "Alternatively, select exact inventoried source_paths. Semantic analysis had not started, so semantic limits do not affect this phase.";
+  }
+};
+
+export const javaScriptSourceTimeoutRemediation = (phase: string): string =>
+  `Reuse accessible partial_observation Evidence to avoid recomputation; reading it is not a prerequisite for a corrected retry. Increase analysis_timeout_ms on the next call. ${sourceTimeoutAlternative(phase)} Omit source_paths to analyze all sources; an empty array is invalid. detail: summary reduces response size, not analysis work. Allow execution, cleanup and delivery headroom in the MCP client tool deadline; increasing that client deadline alone does not change this server budget. Resolve any reported incomplete cleanup before retrying.`;
+
 export const javaScriptAnalysisResourceControlsSchema = z.strictObject({
   // domain-vocabulary: caller-selected analysis depth, not a coverage status.
   semantic_analysis: z

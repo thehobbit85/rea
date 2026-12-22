@@ -99,6 +99,7 @@ import {
   JAVASCRIPT_ANALYSIS_TRANSFER_RECORD_BYTES,
   JAVASCRIPT_PARENT_CHECKPOINT_HEAP_REMEDIATION,
   JAVASCRIPT_PARENT_RESULT_BUDGET_REMEDIATION,
+  javaScriptSourceTimeoutRemediation,
   JAVASCRIPT_WORKER_HEAP_MIB_MAXIMUM,
   JAVASCRIPT_WORKER_HEAP_MIB_MINIMUM,
   javaScriptWorkerHeapExhaustionRecovery,
@@ -1526,8 +1527,7 @@ export class JavaScriptAnalysisWorker {
       ...(withCapturedOutput ? { capturedOutput: this.#captured() } : {}),
       diagnostics: { phase: this.#phase },
       userMessage: `JavaScript source analysis reached its ${String(this.limits.timeoutMs)}ms per-source server/provider deadline (analysis_timeout_ms), not the MCP client deadline. The last observed phase was ${this.#phase}.`,
-      remediationAction:
-        "Reuse accessible partial_observation Evidence to avoid recomputation; reading it is not a prerequisite for a corrected retry. Increase analysis_timeout_ms on the next call. Alternatively, reduce semantic limits or select exact inventoried source_paths. Omit source_paths to analyze all sources; an empty array is invalid. detail: summary reduces response size, not analysis work. Allow execution, cleanup and delivery headroom in the MCP client tool deadline; increasing that client deadline alone does not change this server budget. Resolve any reported incomplete cleanup before retrying.",
+      remediationAction: javaScriptSourceTimeoutRemediation(this.#phase),
     });
   }
   #workerExitFailure(
