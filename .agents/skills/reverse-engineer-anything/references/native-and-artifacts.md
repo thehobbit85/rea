@@ -214,9 +214,9 @@ required; the CLI equivalent is `inspect-artifact PATH`. Recognition is the
 uncompressed version DWORD plus `SCCA` prefix (v17, v23 and v26 share it), or a
 `MAM`-compressed container, so the file name does not matter. For v17 and v23
 the root reports the recorded executable name, its name-hash as lowercase hex,
-the run count, `declared_file_bytes` beside the observed size, and whether a
-last-run FILETIME is present. The timestamp value, volume list and read-ahead
-file list are not decoded and stay in the limitation rather than as empty
+the run count, `declared_file_bytes` beside the observed size, and
+`last_run_time` as raw FILETIME ticks and UTC time. The volume list and
+read-ahead file list are not decoded and stay in the limitation rather than as empty
 values; a run count records prefetching, not that a user ran the program. One
 occurrence (the root) is reported and there are no openable members. MAM
 containers are typed `unsupported`, and complete MAM headers are not decoded.

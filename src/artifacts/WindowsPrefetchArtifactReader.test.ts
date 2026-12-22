@@ -87,6 +87,33 @@ it("reports the v17 run count from its own offset", async () => {
   }
 });
 
+it.each(["17", "23"] as const)(
+  "reports the v%s last-run time from its own offset",
+  async (version) => {
+    for (const [lastRun, expected] of [
+      [
+        133_000_000_000_000_001n,
+        {
+          raw: "133000000000000001",
+          iso8601: expect.stringMatching(/^2022-06-18T04:26:40/u),
+        },
+      ],
+      [0n, { raw: "0", iso8601: null }],
+    ] as const) {
+      const reader = await readerFor(prefetchFixture({ version, lastRun }));
+      try {
+        await inventory(reader);
+        expect(reader.formatMetadata()).toMatchObject({
+          run_time_slots: 1,
+          last_run_time: expected,
+        });
+      } finally {
+        await reader.close();
+      }
+    }
+  },
+);
+
 it("names the undecoded fields in its one limitation", async () => {
   const reader = await readerFor(prefetchFixture({ version: "23" }));
   try {
@@ -342,7 +369,10 @@ it.each([
     );
     try {
       await inventory(reader);
-      expect(reader.formatMetadata()).toMatchObject({ run_time_slots: null });
+      expect(reader.formatMetadata()).toMatchObject({
+        run_time_slots: null,
+        last_run_time: null,
+      });
     } finally {
       await reader.close();
     }

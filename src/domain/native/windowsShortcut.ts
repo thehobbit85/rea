@@ -1,3 +1,4 @@
+import { windowsFileTimeSchema } from "../windows/fileTime.js";
 import { z } from "zod";
 import {
   parameterBudgetLimitFor,
@@ -84,11 +85,6 @@ export const inspectWindowsShortcutInputSchema = z.strictObject({
 export type InspectWindowsShortcutInput = z.infer<
   typeof inspectWindowsShortcutInputSchema
 >;
-
-const fileTimeSchema = z.strictObject({
-  raw: decimalUint64,
-  iso8601: z.string().nullable(),
-});
 
 const namedBitsSchema = z.strictObject({
   raw: uint,
@@ -324,9 +320,9 @@ export const windowsShortcutSchema = z.strictObject({
     clsid: guidSchema,
     link_flags: namedBitsSchema,
     file_attributes: namedBitsSchema,
-    creation_time: fileTimeSchema,
-    access_time: fileTimeSchema,
-    write_time: fileTimeSchema,
+    creation_time: windowsFileTimeSchema,
+    access_time: windowsFileTimeSchema,
+    write_time: windowsFileTimeSchema,
     file_size: uint,
     icon_index: int32,
     show_command: showCommandSchema,

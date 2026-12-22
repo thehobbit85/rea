@@ -8,6 +8,7 @@ import {
   type ParseFailureError,
 } from "../parseFailure.js";
 import { z } from "zod";
+import { windowsFileTime, type WindowsFileTime } from "./fileTime.js";
 
 const SUPPORTED_VERSIONS = ["17", "23", "26", "30", "31"] as const;
 export type PrefetchVersion = (typeof SUPPORTED_VERSIONS)[number];
@@ -63,6 +64,7 @@ export interface PrefetchMetadata {
   readonly executablePathHash: string;
   readonly runCount: number | null;
   readonly runTimeSlots: 1 | null;
+  readonly lastRunTime: WindowsFileTime | null;
   readonly limitations: readonly string[];
 }
 
@@ -141,7 +143,7 @@ const utf16Name = (bytes: Buffer): string | null => {
 const hexHash = (value: number): string => value.toString(16).padStart(8, "0");
 
 const NOT_DECODED_LIMITATION =
-  "This reader reports the executable name, its name hash, the declared file size, the recorded run count and whether a last-run timestamp is present. The timestamp value, the volume list and the read-ahead file list are not decoded; their contents remain unknown.";
+  "This reader reports the executable name, its name hash, the declared file size, the recorded run count and the last-run time. The volume list and the read-ahead file list are not decoded; their contents remain unknown.";
 
 export const parsePrefetchHeader = (
   header: Uint8Array,
@@ -239,6 +241,10 @@ const decodePrefetchHeader = (
     executablePathHash: hexHash(reader.u32(EXECUTABLE_HASH_OFFSET)),
     runCount,
     runTimeSlots,
+    lastRunTime:
+      runTimeSlots === null
+        ? null
+        : windowsFileTime(reader.word(RUN_TIME_OFFSETS[version], 64)),
     limitations,
   };
 };

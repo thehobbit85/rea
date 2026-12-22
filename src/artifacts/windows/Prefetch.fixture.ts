@@ -20,6 +20,7 @@ export interface PrefetchFixtureOptions {
   readonly name?: string;
   readonly hash?: number;
   readonly runCount?: number;
+  readonly lastRun?: bigint;
   readonly compressed?: boolean;
   readonly checksum?: boolean;
 }
@@ -29,6 +30,7 @@ export const prefetchFixture = ({
   name = "GOOGLE.EXE",
   hash = 0x1a2b_3c4d,
   runCount = 7,
+  lastRun = 0n,
   compressed = false,
   checksum = false,
 }: PrefetchFixtureOptions): Buffer => {
@@ -43,6 +45,7 @@ export const prefetchFixture = ({
   bytes.writeUInt32LE(bytes.length, 0x0c);
   bytes.write(`${name}\0`, 0x10, NAME_BYTES, "utf16le");
   bytes.writeUInt32LE(hash, 0x4c);
+  bytes.writeBigUInt64LE(lastRun, version === "17" ? 0x78 : 0x80);
   bytes.writeUInt32LE(runCount, RUN_COUNT_OFFSETS[version] ?? 0x98);
   return bytes;
 };

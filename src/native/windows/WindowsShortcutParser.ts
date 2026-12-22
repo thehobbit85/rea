@@ -1,3 +1,7 @@
+import {
+  isoFromUnsigned100ns,
+  windowsFileTime,
+} from "../../domain/windows/fileTime.js";
 import { setImmediate } from "node:timers/promises";
 
 import { assertArtifactReadActive } from "../../resources/index.js";
@@ -28,21 +32,12 @@ import { sha256Hex } from "../../kernel/sha256Hex.js";
 type Artifact = WindowsShortcut["artifact"];
 
 const ENVIRONMENT_TARGET_SIGNATURE = 0xa0000001;
-const FILETIME_UNIX_EPOCH = 116444736000000000n;
 const UUID_UNIX_EPOCH = 0x01b21dd213814000n;
 const ENTRIES_PER_YIELD = 32;
 const LINK_INFO_FIXED_HEADER_BYTES = 0x1c;
 const LINK_INFO_UNICODE_HEADER_BYTES = 0x24;
 const VOLUME_UNICODE_LABEL_SELECTOR = 0x14;
 const MAX_STRING_DATA_CHARACTERS = 260;
-const MAX_DATE_MS = 8_640_000_000_000_000n;
-
-const isoFromUnsigned100ns = (ticks: bigint, epoch: bigint): string | null => {
-  const unixMs = ticks / 10000n - epoch / 10000n;
-  return unixMs < -MAX_DATE_MS || unixMs > MAX_DATE_MS
-    ? null
-    : new Date(Number(unixMs)).toISOString();
-};
 
 const LINK_FLAGS: ReadonlyArray<
   readonly [
@@ -165,14 +160,6 @@ const namedBits = (
   raw,
   decoded: names.flatMap(([bit, name]) => ((raw & bit) !== 0 ? [name] : [])),
 });
-
-const fileTime = (raw: bigint): WindowsShortcut["header"]["creation_time"] => {
-  if (raw === 0n) return { raw: "0", iso8601: null };
-  return {
-    raw: raw.toString(10),
-    iso8601: isoFromUnsigned100ns(raw, FILETIME_UNIX_EPOCH),
-  };
-};
 
 const showCommand = (
   raw: number,
@@ -1360,9 +1347,9 @@ export const parseWindowsShortcut = async (
     clsid,
     link_flags: namedBits(flags, LINK_FLAG_NAMES),
     file_attributes: namedBits(reader.u32(24), FILE_ATTRIBUTE_NAMES),
-    creation_time: fileTime(reader.word(28, 64)),
-    access_time: fileTime(reader.word(36, 64)),
-    write_time: fileTime(reader.word(44, 64)),
+    creation_time: windowsFileTime(reader.word(28, 64)),
+    access_time: windowsFileTime(reader.word(36, 64)),
+    write_time: windowsFileTime(reader.word(44, 64)),
     file_size: reader.u32(52),
     icon_index: reader.i32(56),
     show_command: showCommand(reader.u32(60)),

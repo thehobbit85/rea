@@ -59,6 +59,7 @@ export class WindowsPrefetchArtifactReader extends RootObservationArtifactReader
         executable_path_hash: metadata.executablePathHash,
         run_count: metadata.runCount,
         run_time_slots: metadata.runTimeSlots,
+        last_run_time: metadata.lastRunTime,
       }) satisfies ArtifactFormatMetadata,
       metadata.limitations,
     );

@@ -1,3 +1,4 @@
+import { windowsFileTimeSchema } from "../windows/fileTime.js";
 import { z } from "zod";
 import {
   ntfsFileReferenceSchema,
@@ -743,6 +744,12 @@ export const prefetchMetadataSchema = z
     executable_path_hash: z.string().regex(/^[0-9a-f]{8}$/u),
     run_count: uint32.nullable(),
     run_time_slots: z.literal(1).nullable(),
+    last_run_time: windowsFileTimeSchema
+      .nullable()
+      .exactOptional()
+      .describe(
+        "Recorded last-run FILETIME; null when the capture ends before it, and omitted in older Evidence.",
+      ),
   })
   .refine(
     (facts) =>
@@ -755,6 +762,12 @@ export const prefetchMetadataSchema = z
       facts.run_time_slots === null ||
       facts.file_bytes >= PREFETCH_RUN_TIME_BYTES[facts.version],
     { path: ["run_time_slots"] },
+  )
+  .refine(
+    (facts) =>
+      facts.last_run_time === undefined ||
+      (facts.last_run_time === null) === (facts.run_time_slots === null),
+    { path: ["last_run_time"] },
   );
 
 /**

@@ -58,8 +58,10 @@ For the v17 and v23 generations this reader reports:
 - `executable_name`, with the recorded spelling, and `executable_path_hash`,
   the four-byte field at offset `0x4c` as eight lowercase hexadecimal digits;
 - the recorded run count, which sits at the generation's own offset (0x90 for
-  v17, 0x98 for v23), and whether the capture contains all eight bytes of
-  the last-run FILETIME slot (0x78 for v17, 0x80 for v23);
+  v17, 0x98 for v23);
+- `last_run_time`, the FILETIME at 0x78 for v17 or 0x80 for v23, as the stored
+  `raw` count of 100-nanosecond ticks and its `iso8601` UTC time.
+  `run_time_slots` says whether the capture contains all eight bytes;
 - the declared file size, kept beside the observed size so a truncated or padded
   capture is visible.
 
@@ -119,14 +121,15 @@ with zeros in both fields. At 135 captured bytes, both results are `null`.
 At 136 bytes, `run_time_slots` becomes `1` even though the FILETIME bytes
 are all zero. At 156 bytes, `run_count` becomes `0`.
 
-Use the slot count to check whether the timestamp field survived capture.
-It cannot establish a valid last-run time. If the run count is `null`,
+A zero FILETIME gives `last_run_time: {"raw": "0", "iso8601": null}`: the field
+survived, but no time was recorded. When the capture ends before the field,
+`last_run_time` is `null`. If the run count is `null`,
 obtain the missing bytes before reporting a total.
 
 ## What stays unknown
 
-The last-run timestamp value, the volumes and the read-ahead file list are not
-decoded, and the inventory says so in its limitation instead of reporting empty
+The volumes and the read-ahead file list are not decoded, and the inventory
+says so in its limitation instead of reporting empty
 values. A run count records how often the system prefetched the program; it does
 not establish that a user intended to run it or that the program completed.
 Windows 8/8.1 v26 files keep the uncompressed generation DWORD plus `SCCA`
