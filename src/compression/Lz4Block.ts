@@ -22,9 +22,35 @@ export const decodeLz4Block = async (
     );
   assertArtifactReadActive(signal);
   const output = Buffer.alloc(expected);
+  const end = await decodeLz4Sequences(
+    input,
+    { output, start: 0, limit: expected, windowStart: 0 },
+    signal,
+  );
+  if (end !== expected)
+    rejectLz4("LZ4 decoded length disagrees with its declaration");
+  assertArtifactReadActive(signal);
+  return output;
+};
+
+export const decodeLz4Sequences = async (
+  input: Buffer,
+  {
+    output,
+    start,
+    limit,
+    windowStart,
+  }: {
+    readonly output: Buffer;
+    readonly start: number;
+    readonly limit: number;
+    readonly windowStart: number;
+  },
+  signal?: AbortSignal,
+): Promise<number> => {
   let read = 0,
-    write = 0,
-    checkpoint = 0;
+    write = start,
+    checkpoint = start;
   const byte = (): number => {
     if (read >= input.length) return rejectLz4("Truncated LZ4 block");
     return input[read++]!;
@@ -50,7 +76,7 @@ export const decodeLz4Block = async (
     }
     assertArtifactReadActive(signal);
     const token = byte();
-    const literals = length(token >>> 4, expected - write);
+    const literals = length(token >>> 4, limit - write);
     if (literals > input.length - read)
       rejectLz4("LZ4 literals exceed their encoded input");
     input.copy(output, write, read, read + literals);
@@ -58,9 +84,9 @@ export const decodeLz4Block = async (
     write += literals;
     if (read === input.length) break;
     const distance = byte() | (byte() << 8);
-    if (distance === 0 || distance > write)
+    if (distance === 0 || distance > write - windowStart)
       rejectLz4("LZ4 match has an invalid backward distance");
-    const match = length(token & 15, expected - write - 4) + 4;
+    const match = length(token & 15, limit - write - 4) + 4;
     let copied = Math.min(distance, match);
     output.copy(output, write, write - distance, write - distance + copied);
     while (copied < match) {
@@ -70,8 +96,5 @@ export const decodeLz4Block = async (
     }
     write += match;
   }
-  if (write !== expected)
-    rejectLz4("LZ4 decoded length disagrees with its declaration");
-  assertArtifactReadActive(signal);
-  return output;
+  return write;
 };

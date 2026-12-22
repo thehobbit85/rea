@@ -46,6 +46,7 @@ import { FitArtifactReader } from "./FitArtifactReader.js";
 import { McubootArtifactReader } from "./McubootArtifactReader.js";
 import { WindowsPrefetchArtifactReader } from "./WindowsPrefetchArtifactReader.js";
 import type { GodotPckAdmission } from "./GodotPckLocation.js";
+import { BsaArtifactReader } from "./BsaArtifactReader.js";
 import { GodotPckArtifactReader } from "./GodotPckArtifactReader.js";
 import { HeaderOnlyArtifactReader } from "./HeaderOnlyArtifactReader.js";
 import { InesArtifactReader } from "./InesArtifactReader.js";
@@ -450,6 +451,18 @@ const NON_ZIP_FORMATS = {
         path,
         admittedAs("godot-pck", options),
         options.readerLimits?.godot,
+        options.readerLimits?.expanded_bytes,
+      ),
+  }),
+  bsa: container("bsa", {
+    ...EXTRACTABLE_ROLE_CONTAINER,
+    readerLimitation:
+      "BSA inventory reads the folder, file and name records of versions 103 to 105 and decodes zlib and LZ4 frame members. Stored name hashes and LZ4 frame checksums are reported or skipped, not checked. Textures, meshes, scripts and other assets inside members were not decoded.",
+    createReader: (path, options) =>
+      new BsaArtifactReader(
+        path,
+        sourceOf(options),
+        options.readerLimits?.bsa,
         options.readerLimits?.expanded_bytes,
       ),
   }),

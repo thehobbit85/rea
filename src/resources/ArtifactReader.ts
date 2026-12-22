@@ -234,6 +234,7 @@ export interface ArtifactReader {
     | "psx-exe"
     | "godot-pck"
     | "unityfs"
+    | "bsa"
     | "wxapkg"
     | "tar"
     | "ar"

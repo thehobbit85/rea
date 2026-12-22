@@ -1,3 +1,4 @@
+import { deflateSync } from "node:zlib";
 import { sha256 } from "../../../support/sha256.js";
 import { artifactInventoryResultSchema } from "../../../../src/domain/artifactGraph.js";
 import { projectCliAnalysisResult } from "../../../../src/cli/projectCliAnalysisResult.js";
@@ -18,6 +19,7 @@ import { luaBytecodeChunk } from "../../../../src/domain/luaBytecode.fixture.js"
 import { megaDriveRom } from "../../../../src/domain/megaDriveRom.fixture.js";
 import { mqlProgram } from "../../../../src/domain/mqlProgram.fixture.js";
 import { n64RomImage } from "../../../../src/domain/n64Rom.fixture.js";
+import { BSA_FIXTURE_FILES, bsa } from "../../../../src/domain/bsa.fixture.js";
 import { psxExe } from "../../../../src/domain/psxExe.fixture.js";
 import { windowsShortcutBytes } from "../../../fixtures/binaryDiagnostics/windowsShortcut.js";
 import { prefetchFixture } from "../../../../src/artifacts/windows/Prefetch.fixture.js";
@@ -503,6 +505,33 @@ it("inventories a Nintendo 64 ROM in any byte order as n64-rom", async () => {
     role: "program",
     source_order: "v64",
     decoded: true,
+  });
+});
+
+it("hashes the decoded members of a BSA through the public artifact route", async () => {
+  const directory = await createTestTempDirectory("rea-bsa-");
+  const path = await writeBytes("data.bsa", () =>
+    bsa(BSA_FIXTURE_FILES, { compress: (content) => deflateSync(content) }),
+  )(directory);
+  const evidence = parseEvidence(
+    await runProviderAnalysis(path, "inspect_artifact", {}).then(
+      projectCliAnalysisResult,
+    ),
+  );
+  const inspection = artifactInspectionResultSchema.parse(
+    evidence.normalized_result,
+  );
+
+  expect(inspection.subject.root_format).toBe("bsa");
+  const inventory = inspection.substeps[0]?.evidence.normalized_result;
+  expect(
+    inventory?.occurrences.find(
+      (row) => row.logical_path === "textures/walls/wood.dds",
+    ),
+  ).toMatchObject({
+    hash_status: "verified",
+    declared_size: 200,
+    format_metadata: { kind: "bsa-entry", compression: "zlib" },
   });
 });
 

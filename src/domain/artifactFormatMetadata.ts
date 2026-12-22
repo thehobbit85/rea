@@ -27,6 +27,10 @@ import {
   gbaRomMetadataSchema,
 } from "./formatMetadata/handheldRomMetadata.js";
 import {
+  bsaEntryMetadataSchema,
+  bsaMetadataSchema,
+} from "./formatMetadata/bsaMetadata.js";
+import {
   psxExeEntryMetadataSchema,
   psxExeMetadataSchema,
 } from "./formatMetadata/psxExeMetadata.js";
@@ -246,6 +250,8 @@ export const artifactFormatMetadataSchema = z.discriminatedUnion("kind", [
   gbaRomEntryMetadataSchema,
   n64RomMetadataSchema,
   n64RomEntryMetadataSchema,
+  bsaMetadataSchema,
+  bsaEntryMetadataSchema,
   psxExeMetadataSchema,
   psxExeEntryMetadataSchema,
 ]);
@@ -284,6 +290,9 @@ const declarationsByKind: {
     "Its fields come from the pack's own bytes, which content comparison covers.",
   "godot-pck-entry":
     "index and declared_offset are layout; flags and md5_status repeat occurrence facts; source_path spells Godot's lookup path in a version-dependent way. docs/godot-pck.md gives the evidence.",
+  bsa: "Its fields come from the archive's own bytes, which content comparison covers.",
+  "bsa-entry":
+    "index, data_offset, stored_bytes and compression are layout; the hashes and embedded name restate the member path. Content comparison covers its decoded bytes.",
   unityfs:
     "Its fields come from the bundle's own bytes, which content comparison covers.",
   "unityfs-entry": declaredFields("source_path", "flags"),
