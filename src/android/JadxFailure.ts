@@ -1,5 +1,9 @@
 import type { FileSnapshotPartialObservation } from "../domain/fileSnapshotObservation.js";
-import { jadxOperationTimeoutGuidance } from "./JadxOperationTimeout.js";
+import { SdkError, SdkErrorCode } from "@modelcontextprotocol/client";
+import {
+  JADX_STARTUP_HANDSHAKE_MS,
+  jadxOperationTimeoutGuidance,
+} from "./JadxOperationTimeout.js";
 import { JadxInterruption } from "./JadxInterruption.js";
 import { z } from "zod";
 import { AnalysisError } from "../domain/analysisErrorBase.js";
@@ -357,7 +361,12 @@ const presentDiagnosticFailure = (
           remediationAction: JADX_HEAP_REMEDIATION,
         },
       );
-    const reason = `Java could not start REA's Android bridge using ${failure.command}: ${errorMessage(failure.cause)}. ${output === undefined || output.stderr.length === 0 ? "No launcher stderr was observed." : "Review the retained launcher diagnostics."}${output?.truncated === true ? " Diagnostics are incomplete." : ""} Review the selected Java/JADX configuration; for a JVM memory limit, review REA_JADX_HEAP_MIB and inherited JVM options such as JAVA_TOOL_OPTIONS.`;
+    const outcome =
+      failure.cause instanceof SdkError &&
+      failure.cause.code === SdkErrorCode.RequestTimeout
+        ? `REA's Android bridge, started with ${failure.command}, did not answer within its fixed ${String(JADX_STARTUP_HANDSHAKE_MS / 1000)}-second startup deadline. REA_JADX_OPERATION_TIMEOUT_MS does not extend it.`
+        : `Java could not start REA's Android bridge using ${failure.command}: ${errorMessage(failure.cause)}.`;
+    const reason = `${outcome} ${output === undefined || output.stderr.length === 0 ? "No launcher stderr was observed." : "Review the retained launcher diagnostics."}${output?.truncated === true ? " Diagnostics are incomplete." : ""} Review the selected Java/JADX configuration; for a JVM memory limit, review REA_JADX_HEAP_MIB and inherited JVM options such as JAVA_TOOL_OPTIONS.`;
     return new AnalysisCapabilityUnavailableError(
       "jadx",
       failure.operation,

@@ -4,11 +4,12 @@ import { StableFileHashFailure } from "../../../src/filesystem/StableFileHash.js
 import { z } from "zod";
 import { AnalysisResourceConstraintError } from "../../../src/domain/analysisErrorCore.js";
 import { ProviderCleanupError } from "../../../src/domain/providerCleanupError.js";
+import { JADX_STARTUP_HANDSHAKE_MS } from "../../../src/android/JadxOperationTimeout.js";
 import { JadxSession } from "../../../src/android/JadxSession.js";
 import { createJadxProtocolFixture } from "../../fixtures/android/jadx.js";
 import { access, open } from "node:fs/promises";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { expect, it as test, vi } from "vitest";
+import { expect, it as test, onTestFinished, vi } from "vitest";
 import { projectAnalysisError } from "../../../src/domain/analysisErrorProjection.js";
 import { parseBinaryTarget } from "../../../src/application/BinaryTargetResolver.js";
 import { createServer } from "../../../src/server/createServer.js";
@@ -65,6 +66,29 @@ it.each(["exit", "process", "stdout", "protocol"])(
     });
   },
 );
+
+it("names the fixed startup deadline when the bridge never answers", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const f = await setup();
+  const outcome = f.service.execute("inspect_android_package", {
+    path: f.apk,
+  });
+  await f.request;
+  vi.advanceTimersByTime(JADX_STARTUP_HANDSHAKE_MS);
+  vi.useRealTimers();
+  await f.cleanup;
+  f.release();
+  const result = await outcome;
+  if (result.ok) throw new Error("Expected a startup deadline");
+  expect(result.error._tag).toBe("AnalysisCapabilityUnavailableError");
+  const { message } = projectAnalysisError(result.error);
+  expect(message).toContain("fixed 30-second startup deadline");
+  expect(message).toContain("REA_JADX_OPERATION_TIMEOUT_MS does not extend it");
+  expect(message).not.toContain("could not start");
+});
 
 it("keeps observed exit ahead of an abort before the SDK rejection is consumed", async () => {
   const f = await setup();
