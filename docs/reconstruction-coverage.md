@@ -45,6 +45,11 @@ support the declared contract authority:
 | `live-observation`  | `controlled-replay` or `external-service` | `observed`              |
 | `external`          | `external-service`                        | `observed`              |
 
+Runs that REA starts, such as `observe_native_calls`, are `controlled-replay`.
+Observations of a process that was already running, such as `observe_native_ui`,
+`capture_native_ui_scenario` and `sample_windows_process`, are
+`external-service`.
+
 Contextual references can accompany qualifying proof. An unrelated observed
 record elsewhere in the bundle cannot repair a result that cites only
 inference. Older observed results cannot replace the newest weak result.

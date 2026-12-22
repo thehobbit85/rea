@@ -365,6 +365,7 @@ class NativeMacOSClient implements AnalysisClient {
       return result.ok
         ? ok(
             createAnalysisExecution(result.value, IDENTITY, {
+              authority: "controlled-replay",
               limitations: result.value.limitations,
               locations: [{ kind: "artifact-path", path: this.target.path }],
             }),

@@ -263,6 +263,7 @@ class NativeUiClient implements AnalysisClient {
         return result.ok
           ? ok(
               createAnalysisExecution(result.value, IDENTITY, {
+                authority: "external-service",
                 limitations: result.value.limitations,
               }),
             )

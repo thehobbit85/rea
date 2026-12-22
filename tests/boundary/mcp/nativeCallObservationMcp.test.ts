@@ -145,6 +145,9 @@ it("routes observe_native_calls through MCP with schema-checked input and output
         .object({ normalized_result: z.unknown() })
         .parse(called.structuredContent).normalized_result,
     );
+    expect(called.structuredContent).toMatchObject({
+      authority: "controlled-replay",
+    });
     expect(result.process).toMatchObject({ pid: 99, outcome: "exited" });
     expect(result.breakpoints[0]?.locations[0]?.source_location).toEqual({
       file_path: null,

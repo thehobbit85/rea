@@ -216,6 +216,7 @@ class NativeWindowsClient implements AnalysisClient {
       return sampled.ok
         ? ok(
             createAnalysisExecution(sampled.value, IDENTITY, {
+              authority: "external-service",
               limitations: sampled.value.limitations,
             }),
           )

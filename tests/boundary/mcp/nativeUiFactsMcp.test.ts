@@ -139,6 +139,9 @@ it("preserves scalar accessibility values in passive and scenario Evidence", asy
     arguments: scope,
   });
   expect(passive.isError).not.toBe(true);
+  expect(parseEvidence(passive.structuredContent).authority).toBe(
+    "external-service",
+  );
   expect(
     parseEvidence(passive.structuredContent).normalized_result,
   ).toMatchObject({
@@ -157,6 +160,9 @@ it("preserves scalar accessibility values in passive and scenario Evidence", asy
     arguments: { ...scope, steps: [{ kind: "wait", milliseconds: 0 }] },
   });
   expect(scenario.isError).not.toBe(true);
+  expect(parseEvidence(scenario.structuredContent).authority).toBe(
+    "external-service",
+  );
   expect(
     parseEvidence(scenario.structuredContent).normalized_result,
   ).toMatchObject({

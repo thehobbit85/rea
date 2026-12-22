@@ -108,6 +108,7 @@ it("serves sample_windows_process over MCP with validated PE Evidence and clean 
   const parsed = windowsProcessSamplingResultSchema.parse(
     evidence.normalized_result,
   );
+  expect(evidence.authority).toBe("external-service");
   expect(parsed.process.pid).toBe(5555);
   expect(parsed.memory_summary.final_private_bytes).toBe(12_000_000);
   expect(parsed.modules.third_party_count).toBe(0);
