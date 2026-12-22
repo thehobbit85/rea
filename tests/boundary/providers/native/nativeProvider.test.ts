@@ -38,7 +38,10 @@ import {
   inspectPlistSchema,
   inspectSignatureSchema,
 } from "../../../../src/domain/native/nativeInspection.js";
-import { parseCodeSignature } from "../../../../src/native/parsers/codesign.js";
+import {
+  parseCodeSignature,
+  parseDesignatedRequirement,
+} from "../../../../src/native/parsers/codesign.js";
 import { prepareProcessOwnershipInspection } from "../../../../src/process/ProcessOwnershipObservation.js";
 import { projectAnalysisError } from "../../../../src/domain/analysisErrorProjection.js";
 import { ProviderCleanupError } from "../../../../src/domain/providerCleanupError.js";
@@ -184,6 +187,37 @@ describe("native macOS provider discovery", () => {
       });
     },
   );
+
+  it("keeps every code directory hash, selected one first", () => {
+    const parsed = parseCodeSignature(
+      [
+        "Identifier=fixture",
+        "Format=Mach-O thin (arm64)",
+        "Hash type=sha256 size=32",
+        "CandidateCDHash sha1=7488c93b",
+        "CandidateCDHashFull sha1=7488c93bffff",
+        "CandidateCDHash sha256=666aef8a",
+        "CandidateCDHashFull sha256=666aef8affff",
+        "Hash choices=sha1,sha256",
+        "CDHash=666aef8a",
+        "",
+      ].join("\n"),
+      false,
+    );
+    expect(parsed.cdhashes).toEqual(["666aef8a", "7488c93b"]);
+    expect(parsed.hash_algorithms).toEqual(["sha1", "sha256"]);
+  });
+
+  it.each([
+    ["designated => identifier x\n", { text: "identifier x", implied: false }],
+    [
+      'host => anchor apple\n# designated => cdhash H"00"\n',
+      { text: 'cdhash H"00"', implied: true },
+    ],
+    ["host => anchor apple\n", null],
+  ])("reads the designated requirement from %j", (output, expected) => {
+    expect(parseDesignatedRequirement(output)).toEqual(expected);
+  });
 
   it.each([
     { executable: "", paths: [], newline: "\r\n", identifier: "fixture" },

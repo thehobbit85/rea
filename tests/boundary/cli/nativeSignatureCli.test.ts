@@ -90,6 +90,64 @@ describe.skipIf(process.platform !== "darwin")(
 );
 
 describe.skipIf(process.platform !== "darwin" || process.arch !== "arm64")(
+  "native signature CLI for a binary signed with two hash algorithms",
+  () => {
+    cliTest.for([
+      { requirement: undefined, implied: true },
+      {
+        requirement: '=designated => identifier "org.example.fixture"',
+        implied: false,
+      },
+    ])(
+      "reports both hashes and an implied requirement as derived ($implied)",
+      async ({ requirement, implied }, { cli }) => {
+        const directory = await createTestTempDirectory("rea-signature-dual-");
+        const source = join(directory, "main.c");
+        await writeFile(source, "int main(void) { return 0; }\n");
+        const program = join(directory, "dual");
+        await run("/usr/bin/xcrun", ["clang", source, "-o", program]);
+        await run("/usr/bin/codesign", [
+          "-f",
+          "-s",
+          "-",
+          "--digest-algorithm=sha1,sha256",
+          ...(requirement === undefined ? [] : [`-r${requirement}`]),
+          program,
+        ]);
+        const { stderr } = await run("/usr/bin/codesign", [
+          "-d",
+          "--verbose=4",
+          program,
+        ]);
+        const hash = (algorithm: string) =>
+          new RegExp(`^CandidateCDHash ${algorithm}=([0-9a-f]+)$`, "mu").exec(
+            stderr,
+          )?.[1];
+        const result = await cli.run({
+          arguments: ["inspect-signature", program, "--json"],
+          environment: {
+            REA_LOG_LEVEL: "silent",
+            REA_ANALYSIS_PROVIDER: "auto",
+          },
+        });
+        expect(result.exitCode, result.stdout).toBe(0);
+        expect(result.json).toMatchObject({
+          normalized_result: {
+            cdhashes: [hash("sha256"), hash("sha1")],
+            hash_algorithms: ["sha1", "sha256"],
+          },
+        });
+        expect(
+          JSON.stringify(result.json).includes(
+            "The signature embeds no designated requirement",
+          ),
+        ).toBe(implied);
+      },
+    );
+  },
+);
+
+describe.skipIf(process.platform !== "darwin" || process.arch !== "arm64")(
   "native signature CLI for a universal arm64e binary",
   () => {
     cliTest(

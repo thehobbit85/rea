@@ -214,6 +214,11 @@ read, and `slices.unsigned` those reported unsigned. Any other slice in
 `architectures` that is not in `checked`, and any slice behind
 `unmapped: true`, has an unknown signing state.
 
+`cdhashes` starts with the hash codesign selects, followed by the slice's other
+code directory hashes, such as the SHA-1 hash of a binary signed with both SHA-1
+and SHA-256. When the signature embeds no designated requirement, codesign
+derives one; REA reports it with a limitation that says so.
+
 ## CarPlay detection
 
 An app declares CarPlay support in two places, and REA reads both without

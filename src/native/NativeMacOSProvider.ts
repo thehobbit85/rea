@@ -121,7 +121,10 @@ import {
   verifySignatureTarget,
   type SignatureTargetBinding,
 } from "./SignatureTargetBinding.js";
-import { parseCodeSignature } from "./parsers/codesign.js";
+import {
+  parseCodeSignature,
+  parseDesignatedRequirement,
+} from "./parsers/codesign.js";
 import { parseDemangledSymbols } from "./parsers/demangle.js";
 import { parseLipoCapture } from "./parsers/lipo.js";
 import {
@@ -764,8 +767,7 @@ class NativeMacOSClient implements AnalysisClient {
       unsigned,
       executablePaths,
     );
-    const requirementText =
-      /designated\s*=>\s*(.+)$/mu.exec(requirements.value.stdout)?.[1] ?? null;
+    const requirement = parseDesignatedRequirement(requirements.value.stdout);
     const entitlementValue = parseEntitlements(entitlements.value.stdout);
     const captures = [display.value, requirements.value, entitlements.value];
     const limitations = [
@@ -773,6 +775,10 @@ class NativeMacOSClient implements AnalysisClient {
       ...entitlementValue.limitations.map((note) => `Entitlements: ${note}`),
       "Inspected a digest-verified Mach-O byte snapshot; filesystem-bound signing context and trust validation are not examined.",
     ];
+    if (requirement?.implied === true)
+      limitations.push(
+        "The signature embeds no designated requirement; codesign derived the reported one.",
+      );
     const { architectures, unknownSlices } = codeSignArchitectures(
       parsed.format,
       this.target,
@@ -819,7 +825,7 @@ class NativeMacOSClient implements AnalysisClient {
         ...(bundleProvenance === undefined
           ? {}
           : { bundle_provenance: bundleProvenance }),
-        designated_requirement: requirementText,
+        designated_requirement: requirement?.text ?? null,
         entitlements: entitlementValue.value,
         carplay: entitlementValue.carplay,
         slices: {

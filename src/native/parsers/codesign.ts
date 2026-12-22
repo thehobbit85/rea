@@ -12,7 +12,8 @@ export const parseCodeSignature = (
   const { identifier, fields } = splitEchoedValues(output, executablePaths);
   const values = new Map<string, string>();
   const authorities: string[] = [];
-  const cdhashes: string[] = [];
+  const candidateHashes: string[] = [];
+  let selectedHash: string | undefined;
   for (const line of fields.split(/\r?\n/u)) {
     if (line.startsWith("CodeDirectory ")) {
       values.set("CodeDirectory", line.slice("CodeDirectory ".length));
@@ -23,7 +24,8 @@ export const parseCodeSignature = (
     const key = line.slice(0, separator).trim();
     const value = line.slice(separator + 1).trim();
     if (key === "Authority") authorities.push(value);
-    else if (key === "CDHash") cdhashes.push(value);
+    else if (key === "CDHash") selectedHash = value;
+    else if (key.startsWith("CandidateCDHash ")) candidateHashes.push(value);
     else values.set(key, value);
   }
   const parsed = inspectSignatureSchema
@@ -33,7 +35,12 @@ export const parseCodeSignature = (
       identifier: identifier ?? null,
       team_identifier: nullableCodeSignValue(values.get("TeamIdentifier")),
       format: values.get("Format") ?? null,
-      cdhashes,
+      cdhashes: [
+        ...new Set([
+          ...(selectedHash === undefined ? [] : [selectedHash]),
+          ...candidateHashes,
+        ]),
+      ],
       hash_algorithms: splitAlgorithms(values.get("Hash choices")),
       authorities,
       designated_requirement: values.get("designated") ?? null,
@@ -80,6 +87,16 @@ const splitEchoedValues = (
     identifier: rest.slice("Identifier=".length, end),
     fields: rest.slice(end),
   };
+};
+
+export const parseDesignatedRequirement = (
+  output: string,
+): { readonly text: string; readonly implied: boolean } | null => {
+  const match = /^(# *)?designated\s*=>\s*(.+)$/mu.exec(output);
+  const text = match?.[2];
+  return text === undefined
+    ? null
+    : { text, implied: match?.[1] !== undefined };
 };
 
 const nullableCodeSignValue = (value: string | undefined): string | null =>
