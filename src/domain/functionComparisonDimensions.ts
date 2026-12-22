@@ -148,7 +148,7 @@ const compareText = (
     "Exact provider text is compared without address or generated-name normalization; layout-only differences do not establish a behavior change.",
     ...(dimension === "assembly"
       ? [
-          "Assembly is opaque provider text; relocation normalization is unavailable.",
+          "Assembly is opaque provider text; this exact comparison does not normalize relocations. Set include_normalized_views for a separate assembly_normalized view.",
         ]
       : []),
   ];

@@ -134,7 +134,14 @@ describe("wallace relocation-only function pair", () => {
       left_count: 639,
       right_count: 639,
     });
-    expect(dimension(result, "assembly")).toMatchObject({ status: "changed" });
+    expect(dimension(result, "assembly")).toMatchObject({
+      status: "changed",
+      limitations: expect.arrayContaining([
+        expect.stringContaining(
+          "Set include_normalized_views for a separate assembly_normalized view",
+        ),
+      ]),
+    });
     expect(dimension(result, "cfg")).toMatchObject({ status: "unchanged" });
   });
 
