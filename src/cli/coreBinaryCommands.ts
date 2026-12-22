@@ -246,7 +246,7 @@ const registerDecompileCommand = (
           kind: "native",
           alternative: {
             name: "file-offset",
-            description: `Ghidra source-file byte offset; mapped internally to an analysis address. ${decompileSelectorGuidance}`,
+            description: `Ghidra source-file byte offset in 0x-prefixed hexadecimal, such as 0x8a0; mapped internally to an analysis address. ${decompileSelectorGuidance}`,
             schema: z.string().regex(/^0x[0-9a-fA-F]+$/u),
             selects: (offset) => `file-offset:${offset}`,
           },

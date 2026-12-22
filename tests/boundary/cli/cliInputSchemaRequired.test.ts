@@ -964,7 +964,7 @@ const selectorDiscovery: readonly SelectorDiscovery[] = [
         group: "options",
         name: "file-offset",
         preserved: [
-          "Ghidra source-file byte offset",
+          "Ghidra source-file byte offset in 0x-prefixed hexadecimal",
           "mapped internally to an analysis address",
         ],
       },
