@@ -150,6 +150,37 @@ it("locates SEA after a long unrelated ELF note owner without admitting its text
   );
 });
 
+it.each([
+  ["hello", ["seven77", "thirteen13131"]],
+  ["thirteen13131", ["seven77", "hello"]],
+])(
+  "reports the exact SEA total for main %s and assets %j",
+  async (main, assets) => {
+    const path = await writeCarrier(
+      "sea-total",
+      nodeSeaElf({
+        main,
+        assets: assets.map((body, index) => ({ name: String(index), body })),
+        fuse: "set",
+      }),
+    );
+    const refused = new NodeSeaArtifactReader(
+      path,
+      undefined,
+      DEFAULT_NODE_SEA_READER_LIMITS,
+      10,
+    );
+    try {
+      await expect(collectEntries(refused)).rejects.toMatchObject({
+        reason: "limit",
+        readerLimit: { effective_value: 10, required_value: 25 },
+      });
+    } finally {
+      await refused.close();
+    }
+  },
+);
+
 it("applies selected aggregate work before yielding SEA members", async () => {
   const path = await writeCarrier(
     "sea-expanded",

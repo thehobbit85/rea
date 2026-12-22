@@ -77,6 +77,36 @@ it.each([9, 12, 13])(
   },
 );
 
+it.each([[[5, 7, 13]], [[13, 7, 5]]])(
+  "reports the exact Bun total for module sizes %j",
+  async (sizes) => {
+    const path = await writeAppendedBunGraph("rea-bun-total-", {
+      modules: sizes.map((size, index) => ({
+        name: `module-${String(index)}.js`,
+        contents: Buffer.alloc(size, 0x61),
+      })),
+    });
+    const refused = new BunStandaloneArtifactReader(
+      path,
+      undefined,
+      undefined,
+      10,
+    );
+    try {
+      await expect(collect(refused.entries())).rejects.toMatchObject({
+        reason: "limit",
+        readerLimit: {
+          parameter: "artifact_limits.expanded_bytes",
+          effective_value: 10,
+          required_value: 25,
+        },
+      });
+    } finally {
+      await refused.close();
+    }
+  },
+);
+
 it("admits a unique nine-module layout at its exact budget", async () => {
   const path = await writeAppendedBunGraph("rea-bun-exact-layout-", {
     modules: Array.from({ length: 9 }, (_, index) => ({

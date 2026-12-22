@@ -1,3 +1,4 @@
+import { admitArtifactExpansion } from "./artifactExpansionAdmission.js";
 import type { NodeSeaAdmission } from "./nodeSea/NodeSeaAdmission.js";
 import {
   DEFAULT_NODE_SEA_READER_LIMITS,
@@ -12,7 +13,6 @@ import {
   normalizeArtifactPath,
   ArtifactReaderFailure,
   malformedArtifactFor,
-  artifactReaderLimitFailure,
 } from "../resources/index.js";
 import {
   decodeNodeSeaBlob,
@@ -104,22 +104,11 @@ export class NodeSeaArtifactReader extends PositionalArtifactReader<NodeSeaMetad
     const fuse = await scanNodeSeaFuse(handle, initial.size, signal);
     const entries: PositionalArtifactEntry[] = [];
     let declaredBytes = 0n;
-    const expansionBudget = BigInt(
-      this.expandedBytes ?? artifactExpansionBudgetBytes(location.blobLength),
-    );
     let index = 0;
     for (const member of seaMembers(decoded)) {
       if (index % 256 === 0) await setImmediate();
       this.assertOpen(signal);
       declaredBytes += BigInt(member.range.length);
-      if (declaredBytes > expansionBudget)
-        throw artifactReaderLimitFailure(
-          "artifact_limits.expanded_bytes",
-          Number(expansionBudget),
-          "bytes",
-          declaredBytes,
-          "memory",
-        );
       const start = location.blobOffset + member.range.offset;
       if (start > initial.size || member.range.length > initial.size - start)
         throw formatFailure(`member exceeds the carrier: ${member.path}`);
@@ -146,6 +135,10 @@ export class NodeSeaArtifactReader extends PositionalArtifactReader<NodeSeaMetad
       entries.push(entry);
       index += 1;
     }
+    admitArtifactExpansion(
+      declaredBytes,
+      this.expandedBytes ?? artifactExpansionBudgetBytes(location.blobLength),
+    );
     const metadata: NodeSeaMetadata = {
       kind: "node-sea",
       magic: decoded.magic,

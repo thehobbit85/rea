@@ -181,6 +181,35 @@ it("counts partial overlaps once when the directory repeats physical extents", a
   });
 });
 
+it.each([[[5, 7, 13]], [[13, 7, 5]]])(
+  "reports the exact Godot total for member sizes %j",
+  async (sizes) => {
+    const path = await writePck(
+      buildGodotPck(
+        4,
+        sizes.map((size, index) => ({
+          path: `res://${String(index)}.gd`,
+          data: "x".repeat(size),
+        })),
+      ),
+    );
+    const refused = new GodotPckArtifactReader(
+      path,
+      undefined,
+      DEFAULT_GODOT_READER_LIMITS,
+      10,
+    );
+    try {
+      await expect(list(refused)).rejects.toMatchObject({
+        reason: "limit",
+        readerLimit: { effective_value: 10, required_value: 25 },
+      });
+    } finally {
+      await refused.close();
+    }
+  },
+);
+
 it("applies selected aggregate work before yielding Godot members", async () => {
   const path = await writePck(
     buildGodotPck(4, [{ path: "res://main.gd", data: "extends Node\n" }]),

@@ -15,6 +15,7 @@ import {
   observeGodotPckHeader,
 } from "../domain/godotPckFormat.js";
 import { artifactExpansionBudgetBytes } from "../domain/artifactExpansionBudget.js";
+import { admitArtifactExpansion } from "./artifactExpansionAdmission.js";
 import type { FileHandle } from "node:fs/promises";
 import { setImmediate } from "node:timers/promises";
 import {
@@ -101,10 +102,6 @@ export class GodotPckArtifactReader extends PositionalArtifactReader<GodotPckMet
     let retainedBytes = 0;
     let removalRecords = 0;
     let declaredPlaintextBytes = 0n;
-    const expansionBudget = BigInt(
-      this.expandedBytes ??
-        artifactExpansionBudgetBytes(header.pack_end - header.pack_start),
-    );
     for (let index = 0; index < header.declared_file_count; index++) {
       if (index % 256 === 0) await setImmediate();
       assertArtifactReadActive(signal);
@@ -118,17 +115,8 @@ export class GodotPckArtifactReader extends PositionalArtifactReader<GodotPckMet
         removalRecords++;
         continue;
       }
-      if (!metadata.encrypted) {
+      if (!metadata.encrypted)
         declaredPlaintextBytes += BigInt(metadata.declaredSize);
-        if (declaredPlaintextBytes > expansionBudget)
-          throw artifactReaderLimitFailure(
-            "artifact_limits.expanded_bytes",
-            Number(expansionBudget),
-            "bytes",
-            declaredPlaintextBytes,
-            "memory",
-          );
-      }
       retainedBytes += jsonValueByteLength(
         metadata,
         this.limits.directory_bytes - retainedBytes,
@@ -137,6 +125,11 @@ export class GodotPckArtifactReader extends PositionalArtifactReader<GodotPckMet
         throw metadataLimit(this.limits, retainedBytes);
       entries.push(metadata);
     }
+    admitArtifactExpansion(
+      declaredPlaintextBytes,
+      this.expandedBytes ??
+        artifactExpansionBudgetBytes(header.pack_end - header.pack_start),
+    );
     const directoryEnd = cursor.offset;
     for (const entry of entries) {
       if (

@@ -168,13 +168,6 @@ export class BunStandaloneArtifactReader extends PositionalArtifactReader<
         const range = linked?.range ?? module[region.field];
         if (range === null) continue;
         declaredPlaintext += BigInt(range.length);
-        if (declaredPlaintext > expansionBudget)
-          throw artifactReaderLimitFailure(
-            "artifact_limits.expanded_bytes",
-            Number(expansionBudget),
-            "bytes",
-            declaredPlaintext,
-          );
         const entry = moduleEntry(
           located.graph,
           module,
@@ -200,6 +193,13 @@ export class BunStandaloneArtifactReader extends PositionalArtifactReader<
         entries.set(entry.adapterKey, entry);
       }
     }
+    if (declaredPlaintext > expansionBudget)
+      throw artifactReaderLimitFailure(
+        "artifact_limits.expanded_bytes",
+        Number(expansionBudget),
+        "bytes",
+        declaredPlaintext,
+      );
     this.#admission = undefined;
     return {
       entries: [...entries.values()],
