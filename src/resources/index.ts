@@ -140,6 +140,7 @@ export type {
   StableArtifactStream,
   StableArtifactStreamOptions,
 } from "./readStableArtifact.js";
+export { ArtifactPathTree } from "./ArtifactPathTree.js";
 export {
   ArtifactPathRegistry,
   DestinationCaseCollisionFailure,

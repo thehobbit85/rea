@@ -312,3 +312,22 @@ it("reports a file prefix conflict without inserting the candidate", () => {
     effective_value: 2,
   });
 });
+
+it("keeps the node allowance of a path refused for a file prefix", () => {
+  const registry = new ArtifactPathRegistry({
+    group: "deno",
+    maxParts: 4,
+    maxNodes: 2,
+  });
+  registry.add("a", "file");
+  expect(pathFailure(() => registry.add("a/b", "file")).message).toBe(
+    'Artifact prefix conflict: "a/b"',
+  );
+  expect(() => registry.reservePath("z")).not.toThrow();
+  expect(
+    pathFailure(() => registry.reservePath("y")).readerLimit,
+  ).toMatchObject({
+    parameter: "artifact_limits.deno.path_nodes",
+    effective_value: 2,
+  });
+});

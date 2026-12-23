@@ -1,8 +1,14 @@
 import { appendToMapList } from "../domain/appendToMapList.js";
 
 import { logicalPathNfc } from "../domain/artifactIdentity.js";
+import { Budget } from "../domain/budget.js";
 import { quotedExcerpt } from "../domain/excerpt.js";
 import { compareUnicodeCodePoints } from "../domain/unicodeCodePointOrder.js";
+import {
+  ArtifactPathTree,
+  countPathSegments,
+  type ArtifactPathNode,
+} from "./ArtifactPathTree.js";
 import { ArtifactReaderFailure, type ArtifactEntry } from "./ArtifactReader.js";
 import { artifactReaderLimitFailure } from "./ArtifactReaderLimits.js";
 
@@ -88,12 +94,8 @@ export const normalizeArtifactPath = (input: string): string => {
 };
 
 export class ArtifactPathRegistry {
-  readonly #root: PathTrieNode = {
-    kind: undefined,
-    occupied: false,
-    children: undefined,
-  };
-  #nodeCount = 0;
+  readonly #tree = new ArtifactPathTree<RegisteredPath>();
+  readonly #nodes: Budget | undefined;
 
   constructor(
     private readonly budget?: {
@@ -101,7 +103,9 @@ export class ArtifactPathRegistry {
       readonly maxParts: number;
       readonly maxNodes: number;
     },
-  ) {}
+  ) {
+    this.#nodes = budget && new Budget(budget.maxNodes);
+  }
 
   add(path: string, kind: ArtifactEntry["kind"]): void {
     if (!hasDestinationPath(kind)) return;
@@ -113,90 +117,71 @@ export class ArtifactPathRegistry {
   }
 
   conflicts(path: string): boolean {
-    const parts = path.split("/");
-    let node = this.#root;
-    for (const part of parts) {
-      if (node.occupied && node.kind !== "directory") return true;
-      const child = node.children?.get(part);
-      if (child === undefined) return false;
-      node = child;
-    }
+    const { node, unmatchedFrom, ancestors } = this.#tree.match(path);
     return (
-      node.occupied || node.kind !== undefined || node.children !== undefined
+      ancestors.some(
+        ({ value }) => value.occupied && value.kind !== "directory",
+      ) ||
+      node !== undefined ||
+      unmatchedFrom > path.length
     );
   }
 
   #visit(path: string, kind?: DestinationEntryKind): void {
-    const parts = path.split("/");
     const budget = this.budget;
-    if (budget !== undefined && parts.length > budget.maxParts)
+    if (budget !== undefined && countPathSegments(path) > budget.maxParts)
       throw artifactReaderLimitFailure(
         `artifact_limits.${budget.group}.path_parts`,
         budget.maxParts,
         "count",
       );
-    if (budget !== undefined) {
-      let observed = this.#root;
-      for (const [index, part] of parts.entries()) {
-        const existing = observed.children?.get(part);
-        if (existing === undefined) {
-          if (parts.length - index > budget.maxNodes - this.#nodeCount)
-            throw artifactReaderLimitFailure(
-              `artifact_limits.${budget.group}.path_nodes`,
-              budget.maxNodes,
-              "count",
-            );
-          break;
-        }
-        observed = existing;
-      }
-    }
-    let node = this.#root;
-    for (const [index, part] of parts.entries()) {
+    const { node, unmatchedFrom, ancestors } = this.#tree.match(path);
+    const addedNodes =
+      budget === undefined ? 0 : countPathSegments(path, unmatchedFrom);
+    if (budget !== undefined && addedNodes > this.#nodes!.remaining)
+      throw artifactReaderLimitFailure(
+        `artifact_limits.${budget.group}.path_nodes`,
+        budget.maxNodes,
+        "count",
+      );
+    if (kind !== undefined) {
       if (
-        kind !== undefined &&
-        node.kind !== undefined &&
-        node.kind !== "directory"
+        ancestors.some(
+          ({ value }) => value.kind !== undefined && value.kind !== "directory",
+        )
       )
         throw new ArtifactReaderFailure(
           "path",
           `Artifact prefix conflict: ${pathDiagnostic(path)}`,
         );
-      let child = node.children?.get(part);
-      if (child === undefined) {
-        child = { kind: undefined, occupied: false, children: undefined };
-        (node.children ??= new Map()).set(part, child);
-        if (this.budget !== undefined) this.#nodeCount++;
-      }
-      node = child;
-      if (kind !== undefined && index === parts.length - 1) {
-        if (node.kind !== undefined && node.kind !== kind)
-          throw new ArtifactReaderFailure(
-            "path",
-            `Artifact path collision: ${pathDiagnostic(path)}`,
-          );
-        if (kind !== "directory" && node.children !== undefined)
-          throw new ArtifactReaderFailure(
-            "path",
-            `Artifact prefix conflict: ${pathDiagnostic(path)}`,
-          );
-      }
+      const existingKind = node?.value?.kind;
+      if (existingKind !== undefined && existingKind !== kind)
+        throw new ArtifactReaderFailure(
+          "path",
+          `Artifact path collision: ${pathDiagnostic(path)}`,
+        );
+      const hasMembers =
+        node === undefined
+          ? unmatchedFrom > path.length
+          : node.children !== undefined;
+      if (kind !== "directory" && hasMembers)
+        throw new ArtifactReaderFailure(
+          "path",
+          `Artifact prefix conflict: ${pathDiagnostic(path)}`,
+        );
     }
-    if (kind === "directory") node.occupied = false;
-    else node.occupied = true;
-    if (kind !== undefined) node.kind = kind;
+    const registered = node ?? this.#tree.insert(path);
+    this.#nodes?.tryCharge(addedNodes);
+    registered.value = {
+      kind: kind ?? registered.value?.kind,
+      occupied: kind !== "directory",
+    };
   }
 }
 
-interface PathTrieNode {
-  kind: DestinationEntryKind | undefined;
-  occupied: boolean;
-  children: Map<string, PathTrieNode> | undefined;
-}
-
-interface CaseNode {
-  children?: Map<string, CaseNode>;
-  terminal?: string;
+interface RegisteredPath {
+  readonly kind: DestinationEntryKind | undefined;
+  readonly occupied: boolean;
 }
 
 const englishCaseFold = (part: string): string =>
@@ -269,31 +254,19 @@ export const destinationCaseCollision = (
 const englishUnicodeCaseCollisions = (
   paths: readonly string[],
 ): ReadonlyMap<string, readonly CaseCollision[]> => {
-  const root: CaseNode = {};
-  for (const path of paths) {
-    if (path.length === 0 || path === ".") continue;
-    let node = root;
-    for (const part of path.split("/")) {
-      const children: Map<string, CaseNode> = (node.children ??= new Map());
-      let child = children.get(part);
-      if (child === undefined) {
-        child = {};
-        children.set(part, child);
-      }
-      node = child;
-    }
-    node.terminal = path;
-  }
+  const tree = new ArtifactPathTree<string>();
+  for (const path of paths)
+    if (path.length > 0 && path !== ".") tree.insert(path).value = path;
   const collisions = new Map<string, readonly CaseCollision[]>();
   const pending: {
-    readonly node: CaseNode;
+    readonly node: ArtifactPathNode<string>;
     readonly prefix: string | undefined;
     readonly chain: CollisionChain | undefined;
-  }[] = [{ node: root, prefix: undefined, chain: undefined }];
+  }[] = [{ node: tree.root, prefix: undefined, chain: undefined }];
   for (let item = pending.pop(); item !== undefined; item = pending.pop()) {
     const { node, prefix, chain } = item;
-    if (chain !== undefined && node.terminal !== undefined)
-      collisions.set(node.terminal, collisionsAlong(chain));
+    if (chain !== undefined && node.value !== undefined)
+      collisions.set(node.value, collisionsAlong(chain));
     const children = node.children;
     if (children === undefined) continue;
     const spellingsByFold = new Map<string, string[]>();
@@ -310,18 +283,18 @@ const englishUnicodeCaseCollisions = (
           other === undefined
         )
           continue;
-        const childPrefix =
-          prefix === undefined ? spelling : `${prefix}/${spelling}`;
+        const inDirectory = (name: string): string =>
+          prefix === undefined ? name : `${prefix}/${name}`;
         pending.push({
           node: child,
-          prefix: childPrefix,
+          prefix: inDirectory(child.name),
           chain:
             other === undefined
               ? chain
               : {
                   collision: {
-                    prefix: childPrefix,
-                    other: prefix === undefined ? other : `${prefix}/${other}`,
+                    prefix: inDirectory(spelling),
+                    other: inDirectory(other),
                     additional: spellings.length - 2,
                   },
                   parent: chain,

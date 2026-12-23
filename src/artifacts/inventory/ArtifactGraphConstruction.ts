@@ -7,6 +7,7 @@ import {
 } from "../../domain/artifactFormatRecognition.js";
 import type { ArtifactClassificationEvidence } from "../ArtifactClassificationProbe.js";
 import {
+  ArtifactPathTree,
   hasDestinationPath,
   asarHeaderAdmissionFailure,
 } from "../../resources/index.js";
@@ -422,11 +423,6 @@ export const createArtifactEdges = (
   return { edges, limitations };
 };
 
-interface ArtifactParentIndex {
-  readonly children: Map<string, ArtifactParentIndex>;
-  occurrences?: readonly ArtifactOccurrence[];
-}
-
 export interface ArtifactParentResolution {
   readonly limitations: readonly string[];
   readonly unknownParentOccurrences: ReadonlySet<ArtifactOccurrence>;
@@ -443,7 +439,7 @@ export const resolveOccurrenceParents = (
       ? occurrence.logical_path
       : null,
   );
-  const root: ArtifactParentIndex = { children: new Map() };
+  const parentTree = new ArtifactPathTree<readonly ArtifactOccurrence[]>();
   for (const [path, parents] of parentsByPath) {
     if (parents.length > 1)
       for (const parent of parents)
@@ -454,44 +450,19 @@ export const resolveOccurrenceParents = (
             "This directory occurrence cannot be materialized because multiple directory entries share its logical path.",
           );
         }
-    let branch = root;
-    for (const segment of path.split("/")) {
-      let child = branch.children.get(segment);
-      if (child === undefined) {
-        child = { children: new Map() };
-        branch.children.set(segment, child);
-      }
-      branch = child;
-    }
-    branch.occurrences = parents;
+    parentTree.insert(path).value = parents;
   }
   const limitations = new Set<string>();
   const unknownParentOccurrences = new Set<ArtifactOccurrence>();
   for (const occurrence of occurrences) {
     if (occurrence.entry_kind === "metadata") continue;
     const path = occurrence.logical_path;
-    let branch = root;
-    let parent: ArtifactOccurrence | undefined;
-    let ambiguousParentPath: string | undefined;
-    let prefix = "";
-    for (let start = 0; ;) {
-      const slash = path.indexOf("/", start);
-      if (slash < 0) break;
-      const segment = path.slice(start, slash);
-      const child = branch.children.get(segment);
-      if (child === undefined) break;
-      branch = child;
-      prefix = prefix.length === 0 ? segment : `${prefix}/${segment}`;
-      const candidates = branch.occurrences;
-      if (candidates?.length === 1) {
-        parent = candidates[0];
-        ambiguousParentPath = undefined;
-      } else if (candidates !== undefined && candidates.length > 1) {
-        parent = undefined;
-        ambiguousParentPath = prefix;
-      }
-      start = slash + 1;
-    }
+    const nearest = parentTree.match(path).ancestors.at(-1);
+    const parent = nearest?.value.length === 1 ? nearest.value[0] : undefined;
+    const ambiguousParentPath =
+      nearest !== undefined && parent === undefined
+        ? path.slice(0, nearest.end)
+        : undefined;
     occurrence.parent_occurrence_id = parent?.occurrence_id ?? null;
     if (ambiguousParentPath !== undefined) {
       const limitation = `The parent occurrence for ${JSON.stringify(path)} is unknown because multiple observed directory or container occurrences share ${JSON.stringify(ambiguousParentPath)}.`;
